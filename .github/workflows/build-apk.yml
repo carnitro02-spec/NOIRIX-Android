@@ -1,0 +1,55 @@
+name: Build NOIRIX APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out NOIRIX Android repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Download Android Smart WebView source
+        run: |
+          curl -L --fail https://github.com/mgks/Android-SmartWebView/archive/refs/tags/8.1.1.zip -o /tmp/swv.zip
+          mkdir -p /tmp/swv-source
+          unzip -q /tmp/swv.zip -d /tmp/swv-source
+          SRC="$(find /tmp/swv-source -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          rsync -a --exclude='.github/' "$SRC/" ./
+
+      - name: Configure NOIRIX app
+        run: |
+          CONFIG="app/src/main/assets/swv.properties"
+          test -f "$CONFIG"
+          sed -i 's|^build.application.id=.*|build.application.id=com.noirix.wallpapers|' "$CONFIG"
+          sed -i 's|^build.version.code=.*|build.version.code=1|' "$CONFIG"
+          sed -i 's|^build.version.name=.*|build.version.name=1.0|' "$CONFIG"
+          sed -i 's|^debug.mode=.*|debug.mode=false|' "$CONFIG"
+          sed -i 's|^app.url=.*|app.url=https://carnitro02-spec.github.io/Noirix/|' "$CONFIG"
+          sed -i 's|^plugins.playground.enabled=.*|plugins.playground.enabled=false|' "$CONFIG"
+          sed -i 's/,AdMobPlugin//g; s/AdMobPlugin,//g; s/AdMobPlugin//g' "$CONFIG"
+
+      - name: Build debug APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Upload NOIRIX APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOIRIX-Android-APK
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
