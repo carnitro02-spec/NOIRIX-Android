@@ -40,6 +40,8 @@ jobs:
           sed -i 's|^debug.mode=.*|debug.mode=false|' "$CONFIG"
           sed -i 's|^app.url=.*|app.url=https://carnitro02-spec.github.io/Noirix/|' "$CONFIG"
           sed -i 's|^plugins.playground.enabled=.*|plugins.playground.enabled=false|' "$CONFIG"
+          # Keep the upstream Java/R resource namespace while using NOIRIX's unique install ID.
+          sed -i "s|namespace = swvProps.getProperty('build.application.id', 'mgks.os.swv')|namespace = 'mgks.os.swv'|" app/build.gradle
           sed -i 's/,AdMobPlugin//g; s/AdMobPlugin,//g; s/AdMobPlugin//g' "$CONFIG"
 
       - name: Build debug APK
