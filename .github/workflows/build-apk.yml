@@ -36,12 +36,14 @@ jobs:
           test -f "$CONFIG"
           sed -i 's|^build.application.id=.*|build.application.id=com.noirix.wallpapers|' "$CONFIG"
           sed -i 's|^build.version.code=.*|build.version.code=2|' "$CONFIG"
-          sed -i 's|^build.version.name=.*|build.version.name=1.0.1|' "$CONFIG"
-          sed -i 's|^debug.mode=.*|debug.mode=false|' "$CONFIG"
+          sed -i 's|^build.version.name=.*|build.version.name=1.1.1|' "$CONFIG"
+          sed -i 's|^debug.mode=.*|debug.mode=true|' "$CONFIG"
           sed -i 's|^app.url=.*|app.url=https://carnitro02-spec.github.io/Noirix/|' "$CONFIG"
           # Keep the NOIRIX website domain inside the app WebView.
           sed -i 's|^external.url.exception.list=.*|external.url.exception.list=carnitro02-spec.github.io|' "$CONFIG"
           sed -i 's|^plugins.playground.enabled=.*|plugins.playground.enabled=false|' "$CONFIG"
+          sed -i 's|^external.url.exception.list=.*|external.url.exception.list=carnitro02-spec.github.io|' "$CONFIG"
+          sed -i 's|<string name="app_name">.*</string>|<string name="app_name">NOIRIX</string>|' app/src/main/res/values/strings.xml
           # Set the Android launcher label to NOIRIX.
           sed -i 's|<string name="app_name">.*</string>|<string name="app_name">NOIRIX</string>|' app/src/main/res/values/strings.xml
           sed -i 's|<string name="app_desc">.*</string>|<string name="app_desc">NOIRIX Wallpapers</string>|' app/src/main/res/values/strings.xml
