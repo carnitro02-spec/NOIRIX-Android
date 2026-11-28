@@ -57,7 +57,7 @@ jobs:
           ./gradlew --no-daemon assembleDebug
 
       - name: Upload NOIRIX APK
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: NOIRIX-Android-APK
           path: app/build/outputs/apk/debug/*.apk
