@@ -56,22 +56,22 @@ jobs:
           manifest = manifest_path.read_text(encoding="utf-8")
           if "android.permission.INTERNET" not in manifest:
               manifest = re.sub(
-                  r"(<manifest\\b[^>]*>)",
-                  r'\\1\\n    <uses-permission android:name="android.permission.INTERNET" />',
+                  r"(<manifest\b[^>]*>)",
+                  r'\1\n    <uses-permission android:name="android.permission.INTERNET" />',
                   manifest,
                   count=1,
               )
           if "android.permission.WRITE_EXTERNAL_STORAGE" not in manifest:
               manifest = re.sub(
-                  r"(<manifest\\b[^>]*>)",
-                  r'\\1\\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />',
+                  r"(<manifest\b[^>]*>)",
+                  r'\1\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />',
                   manifest,
                   count=1,
               )
           manifest = re.sub(r'android:label="[^"]+"', 'android:label="NOIRIX"', manifest, count=1)
           if "requestLegacyExternalStorage" not in manifest:
               manifest = re.sub(
-                  r"<application\\b",
+                  r"<application\b",
                   '<application android:requestLegacyExternalStorage="true"',
                   manifest,
                   count=1,
@@ -131,7 +131,7 @@ jobs:
             adb shell am force-stop com.noirix.wallpapers
             adb shell monkey -p com.noirix.wallpapers 1
             sleep 25
-            PID="$(adb shell pidof -s com.noirix.wallpapers | tr -d '\\r' || true)"
+            PID="$(adb shell pidof -s com.noirix.wallpapers | tr -d '\r' || true)"
             adb logcat -d -t 4000 > flutter-emulator-logcat.txt
             if [ -z "$PID" ]; then
               echo "NOIRIX did not remain running after launch."
