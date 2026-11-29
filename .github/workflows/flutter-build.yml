@@ -133,7 +133,13 @@ jobs:
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
           script: |
             set -e
-            adb install -r build-output/app-release.apk
+            APK_PATH="$(find build-output -type f -name app-release.apk -print -quit)"
+            if [ -z "$APK_PATH" ]; then
+              echo "Release APK was not found in the downloaded build artifact."
+              find build-output -maxdepth 5 -type f -print
+              exit 1
+            fi
+            adb install -r "$APK_PATH"
             adb shell am force-stop com.noirix.wallpapers
             adb shell monkey -p com.noirix.wallpapers 1
             sleep 25
