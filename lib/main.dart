@@ -1,0 +1,634 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:gal/gal.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'models/wallpaper.dart';
+import 'services/wallpaper_service.dart';
+
+const bg = Color(0xFF090711);
+const panel = Color(0xFF110D1B);
+const panel2 = Color(0xFF191226);
+const purple = Color(0xFF9B5CFF);
+const purpleLight = Color(0xFFBD91FF);
+const border = Color(0xFF30213F);
+const white = Color(0xFFF8F5FF);
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const NoirixApp());
+}
+
+class NoirixApp extends StatelessWidget {
+  const NoirixApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: purple,
+      brightness: Brightness.dark,
+    ).copyWith(primary: purple, secondary: purpleLight, surface: panel);
+    return MaterialApp(
+      title: 'NOIRIX',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        colorScheme: scheme,
+        scaffoldBackgroundColor: bg,
+        dividerColor: border,
+      ),
+      home: const SplashGate(),
+    );
+  }
+}
+
+class SplashGate extends StatefulWidget {
+  const SplashGate({super.key});
+  @override
+  State<SplashGate> createState() => _SplashGateState();
+}
+
+class _SplashGateState extends State<SplashGate>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController controller;
+  @override
+  void initState() {
+    super.initState();
+    controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1050),
+    )..forward();
+    Future<void>.delayed(const Duration(milliseconds: 1450), () {
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
+      );
+    });
+  }
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: bg,
+    body: Center(
+      child: ScaleTransition(
+        scale: CurvedAnimation(parent: controller, curve: Curves.easeOutBack),
+        child: RichText(
+          text: const TextSpan(
+            style: TextStyle(
+              color: white, fontSize: 42, fontWeight: FontWeight.w900,
+              letterSpacing: 5,
+            ),
+            children: [
+              TextSpan(text: 'NOIRIX'),
+              TextSpan(text: '.', style: TextStyle(color: purple)),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  static const categories = [
+    'All', 'Live', 'Dark', 'Aura', 'Nature', 'Cars', 'Anime',
+    'Space', 'Abstract', 'Aesthetic', 'Animals',
+  ];
+  final service = WallpaperService();
+  final searchController = TextEditingController();
+  List<Wallpaper> wallpapers = [];
+  Set<int> favorites = {};
+  bool loading = true;
+  String? error;
+  String category = 'All';
+  String query = '';
+  int tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    loadWallpapers();
+    loadFavorites();
+  }
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> loadWallpapers() async {
+    setState(() { loading = true; error = null; });
+    try {
+      final result = await service.fetchWallpapers();
+      if (!mounted) return;
+      setState(() { wallpapers = result; loading = false; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { error = e.toString(); loading = false; });
+    }
+  }
+
+  Future<void> loadFavorites() async {
+    final prefs = await SharedPreferences.getInstance();
+    final values = prefs.getStringList('noirix_favorite_ids') ?? [];
+    if (!mounted) return;
+    setState(() {
+      favorites = values.map(int.tryParse).whereType<int>().toSet();
+    });
+  }
+
+  Future<void> toggleFavorite(int id) async {
+    setState(() {
+      if (!favorites.add(id)) favorites.remove(id);
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+      'noirix_favorite_ids',
+      favorites.map((value) => value.toString()).toList(),
+    );
+  }
+
+  List<Wallpaper> get visibleItems {
+    Iterable<Wallpaper> items = wallpapers;
+    if (category != 'All') {
+      items = items.where((w) => w.category == category);
+    }
+    if (tab == 1) items = items.where((w) => w.isTrending);
+    if (tab == 2) items = items.where((w) => favorites.contains(w.id));
+    final term = query.trim().toLowerCase();
+    if (term.isNotEmpty) {
+      items = items.where((w) =>
+        w.title.toLowerCase().contains(term) ||
+        w.category.toLowerCase().contains(term));
+    }
+    return items.toList(growable: false);
+  }
+
+  void selectTab(int value) {
+    setState(() {
+      tab = value; category = 'All'; query = '';
+      searchController.clear();
+    });
+  }
+
+  void openWallpaper(Wallpaper wallpaper) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: panel,
+      builder: (_) => WallpaperDetails(
+        wallpaper: wallpaper,
+        isFavorite: favorites.contains(wallpaper.id),
+        onFavorite: () { toggleFavorite(wallpaper.id); },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isHome = tab == 0;
+    final live = isHome && category == 'Live';
+    final title = tab == 1 ? 'Trending Wallpapers'
+      : tab == 2 ? 'Your Favorites'
+      : category == 'All' ? 'Discover Wallpapers' : '$category Wallpapers';
+
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 16, 8),
+              child: Row(
+                children: [
+                  RichText(text: const TextSpan(
+                    style: TextStyle(
+                      color: white, fontSize: 23, fontWeight: FontWeight.w900,
+                      letterSpacing: 3,
+                    ),
+                    children: [
+                      TextSpan(text: 'NOIRIX'),
+                      TextSpan(text: '.', style: TextStyle(color: purple)),
+                    ],
+                  )),
+                  const Spacer(),
+                  IconButton(
+                    onPressed: () => selectTab(2),
+                    icon: const Icon(Icons.favorite_border, color: purpleLight),
+                  ),
+                ],
+              ),
+            ),
+            if (tab == 3)
+              Expanded(child: settingsView())
+            else ...[
+              if (isHome) const Padding(
+                padding: EdgeInsets.fromLTRB(20, 10, 20, 18),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('WELCOME TO NOIRIX', style: TextStyle(
+                        color: purpleLight, fontSize: 10,
+                        fontWeight: FontWeight.bold, letterSpacing: 2.5,
+                      )),
+                      SizedBox(height: 9),
+                      Text('YOUR SCREEN.\nYOUR UNIVERSE.', style: TextStyle(
+                        color: white, fontSize: 30, height: 1.12,
+                        fontWeight: FontWeight.w900,
+                      )),
+                      SizedBox(height: 8),
+                      Text('Discover extraordinary wallpapers for your device.',
+                        style: TextStyle(color: Color(0xFF91889E), fontSize: 12)),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: TextField(
+                  controller: searchController,
+                  onChanged: (v) => setState(() => query = v),
+                  decoration: InputDecoration(
+                    hintText: 'Search wallpapers...',
+                    hintStyle: const TextStyle(color: Color(0xFF756B83)),
+                    prefixIcon: const Icon(Icons.search, color: purpleLight),
+                    suffixIcon: query.isEmpty ? null : IconButton(
+                      onPressed: () {
+                        searchController.clear();
+                        setState(() => query = '');
+                      },
+                      icon: const Icon(Icons.close, color: purpleLight),
+                    ),
+                    filled: true, fillColor: panel,
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(9),
+                      borderSide: const BorderSide(color: border),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(9),
+                      borderSide: const BorderSide(color: purple),
+                    ),
+                  ),
+                ),
+              ),
+              if (isHome) SizedBox(
+                height: 55,
+                child: ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(18, 11, 18, 5),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: categories.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (context, index) {
+                    final value = categories[index];
+                    final selected = category == value;
+                    return ChoiceChip(
+                      label: Text(value),
+                      selected: selected,
+                      onSelected: (_) => setState(() => category = value),
+                      showCheckmark: false,
+                      selectedColor: purple,
+                      backgroundColor: panel,
+                      side: BorderSide(color: selected ? purple : border),
+                      labelStyle: TextStyle(
+                        color: selected ? Colors.white : const Color(0xFFA49AAF),
+                        fontSize: 11, fontWeight: FontWeight.w600,
+                      ),
+                    );
+                  },
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 15, 18, 10),
+                child: Row(children: [
+                  Expanded(child: Text(title, style: const TextStyle(
+                    color: white, fontSize: 20, fontWeight: FontWeight.w800,
+                  ))),
+                  Text(live ? 'COMING SOON' : '${visibleItems.length} WALLPAPERS',
+                    style: const TextStyle(
+                      color: purpleLight, fontSize: 9,
+                      fontWeight: FontWeight.bold, letterSpacing: 1.3,
+                    )),
+                ]),
+              ),
+              Expanded(child: live ? const EmptyState(
+                icon: Icons.auto_awesome, title: 'Live Wallpapers',
+                message: 'Live wallpapers are coming soon to NOIRIX.',
+              ) : galleryView()),
+            ],
+          ],
+        ),
+      ),
+      bottomNavigationBar: NavigationBar(
+        backgroundColor: panel,
+        indicatorColor: purple.withValues(alpha: 0.22),
+        selectedIndex: tab,
+        onDestinationSelected: selectTab,
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.trending_up), label: 'Trending'),
+          NavigationDestination(icon: Icon(Icons.favorite_border), label: 'Favorites'),
+          NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Settings'),
+        ],
+      ),
+    );
+  }
+
+  Widget galleryView() {
+    if (loading) return const Center(
+      child: CircularProgressIndicator(color: purple),
+    );
+    if (error != null) return EmptyState(
+      icon: Icons.wifi_off, title: 'Could not load wallpapers',
+      message: 'Check your internet connection and try again.',
+      action: 'Retry', onAction: loadWallpapers,
+    );
+    final items = visibleItems;
+    if (items.isEmpty) return EmptyState(
+      icon: Icons.search,
+      title: tab == 2 ? 'No favorites yet' : 'No wallpapers found',
+      message: tab == 2
+        ? 'Save wallpapers you like and they will appear here.'
+        : 'Try another category or search.',
+    );
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(18, 2, 18, 22),
+      itemCount: items.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2, crossAxisSpacing: 12,
+        mainAxisSpacing: 14, childAspectRatio: 0.59,
+      ),
+      itemBuilder: (context, index) {
+        final wallpaper = items[index];
+        return WallpaperCard(
+          wallpaper: wallpaper,
+          favorite: favorites.contains(wallpaper.id),
+          onTap: () => openWallpaper(wallpaper),
+          onFavorite: () => toggleFavorite(wallpaper.id),
+        );
+      },
+    );
+  }
+
+  Widget settingsView() => ListView(
+    padding: const EdgeInsets.all(20),
+    children: [
+      const Text('SETTINGS', style: TextStyle(
+        color: purpleLight, fontSize: 10, letterSpacing: 2,
+        fontWeight: FontWeight.bold,
+      )),
+      const SizedBox(height: 10),
+      const Text('About NOIRIX', style: TextStyle(
+        color: white, fontSize: 25, fontWeight: FontWeight.w800,
+      )),
+      const SizedBox(height: 20),
+      SettingsTile(icon: Icons.wallpaper, title: 'Wallpaper collection',
+        subtitle: '${wallpapers.length} wallpapers available'),
+      SettingsTile(icon: Icons.favorite, title: 'Your favorites',
+        subtitle: '${favorites.length} saved wallpapers'),
+      const SettingsTile(icon: Icons.info_outline, title: 'App version',
+        subtitle: 'NOIRIX 1.0.0'),
+      const SizedBox(height: 20),
+      const Text('WHERE DARKNESS MEETS DESIGN', textAlign: TextAlign.center,
+        style: TextStyle(color: Color(0xFF756B83), fontSize: 9, letterSpacing: 2)),
+    ],
+  );
+}
+
+class WallpaperCard extends StatelessWidget {
+  const WallpaperCard({
+    required this.wallpaper, required this.favorite,
+    required this.onTap, required this.onFavorite, super.key,
+  });
+  final Wallpaper wallpaper;
+  final bool favorite;
+  final VoidCallback onTap;
+  final VoidCallback onFavorite;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: panel,
+    borderRadius: BorderRadius.circular(10),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: Stack(fit: StackFit.expand, children: [
+          CachedNetworkImage(
+            imageUrl: wallpaper.imageUrl, fit: BoxFit.cover,
+            placeholder: (_, _) => Container(
+              color: panel2,
+              child: const Center(child: CircularProgressIndicator(
+                strokeWidth: 2, color: purple,
+              )),
+            ),
+            errorWidget: (_, _, _) => const ColoredBox(
+              color: panel2,
+              child: Center(child: Icon(Icons.broken_image_outlined, color: purpleLight)),
+            ),
+          ),
+          Positioned(
+            top: 5, right: 5,
+            child: Material(
+              color: bg.withValues(alpha: 0.78),
+              shape: const CircleBorder(),
+              child: IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: onFavorite,
+                icon: Icon(
+                  favorite ? Icons.favorite : Icons.favorite_border,
+                  color: favorite ? const Color(0xFFFF5B9D) : Colors.white,
+                  size: 19,
+                ),
+              ),
+            ),
+          ),
+        ])),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(wallpaper.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: white, fontSize: 12, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text(wallpaper.category, style: const TextStyle(color: purpleLight, fontSize: 10)),
+          ]),
+        ),
+      ]),
+    ),
+  );
+}
+
+class WallpaperDetails extends StatefulWidget {
+  const WallpaperDetails({
+    required this.wallpaper, required this.isFavorite,
+    required this.onFavorite, super.key,
+  });
+  final Wallpaper wallpaper;
+  final bool isFavorite;
+  final VoidCallback onFavorite;
+  @override
+  State<WallpaperDetails> createState() => _WallpaperDetailsState();
+}
+
+class _WallpaperDetailsState extends State<WallpaperDetails> {
+  late bool favorite;
+  bool downloading = false;
+  @override
+  void initState() {
+    super.initState();
+    favorite = widget.isFavorite;
+  }
+
+  Future<void> download() async {
+    if (downloading) return;
+    setState(() => downloading = true);
+    try {
+      final response = await http.get(Uri.parse(widget.wallpaper.imageUrl))
+        .timeout(const Duration(seconds: 35));
+      if (response.statusCode != 200) throw Exception('Image download failed.');
+      final name = widget.wallpaper.title.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '-');
+      await Gal.putImageBytes(response.bodyBytes, name: 'NOIRIX-' + name, album: 'NOIRIX');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Wallpaper saved to your gallery.'),
+        backgroundColor: Color(0xFF241638),
+      ));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Download failed: $e'),
+        backgroundColor: const Color(0xFF3A1725),
+      ));
+    } finally {
+      if (mounted) setState(() => downloading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(18, 12, 18, 18 + MediaQuery.viewInsetsOf(context).bottom),
+    child: SingleChildScrollView(child: Column(
+      mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Center(child: Container(width: 38, height: 4,
+          decoration: BoxDecoration(color: border, borderRadius: BorderRadius.circular(8)))),
+        const SizedBox(height: 15),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: AspectRatio(aspectRatio: 9 / 13,
+            child: CachedNetworkImage(
+              imageUrl: widget.wallpaper.imageUrl, fit: BoxFit.contain,
+              placeholder: (_, _) => const Center(child: CircularProgressIndicator(color: purple)),
+              errorWidget: (_, _, _) => const Center(child: Icon(Icons.broken_image)),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(widget.wallpaper.category.toUpperCase(), style: const TextStyle(
+              color: purpleLight, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1.5)),
+            const SizedBox(height: 5),
+            Text(widget.wallpaper.title, style: const TextStyle(
+              color: white, fontSize: 21, fontWeight: FontWeight.w800)),
+          ])),
+          IconButton(
+            onPressed: () {
+              setState(() => favorite = !favorite);
+              widget.onFavorite();
+            },
+            icon: Icon(favorite ? Icons.favorite : Icons.favorite_border,
+              color: favorite ? const Color(0xFFFF5B9D) : purpleLight, size: 26),
+          ),
+        ]),
+        if (widget.wallpaper.description.isNotEmpty) ...[
+          const SizedBox(height: 7),
+          Text(widget.wallpaper.description, style: const TextStyle(
+            color: Color(0xFFB0A7BC), fontSize: 12, height: 1.5)),
+        ],
+        const SizedBox(height: 17),
+        SizedBox(width: double.infinity, height: 52,
+          child: FilledButton.icon(
+            onPressed: downloading ? null : download,
+            style: FilledButton.styleFrom(
+              backgroundColor: purple, foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
+            icon: downloading
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(
+                  strokeWidth: 2, color: Colors.white))
+              : const Icon(Icons.download_rounded),
+            label: Text(downloading ? 'SAVING WALLPAPER...' : 'FREE DOWNLOAD',
+              style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1)),
+          ),
+        ),
+      ],
+    )),
+  );
+}
+
+class EmptyState extends StatelessWidget {
+  const EmptyState({
+    required this.icon, required this.title, required this.message,
+    this.action, this.onAction, super.key,
+  });
+  final IconData icon;
+  final String title;
+  final String message;
+  final String? action;
+  final VoidCallback? onAction;
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(padding: const EdgeInsets.all(28),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, color: purple, size: 42),
+        const SizedBox(height: 14),
+        Text(title, textAlign: TextAlign.center, style: const TextStyle(
+          color: white, fontSize: 19, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        Text(message, textAlign: TextAlign.center, style: const TextStyle(
+          color: Color(0xFF91889E), fontSize: 12, height: 1.5)),
+        if (action != null && onAction != null) ...[
+          const SizedBox(height: 18),
+          FilledButton(onPressed: onAction, child: Text(action!)),
+        ],
+      ]),
+    ),
+  );
+}
+
+class SettingsTile extends StatelessWidget {
+  const SettingsTile({
+    required this.icon, required this.title, required this.subtitle, super.key,
+  });
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.all(15),
+    decoration: BoxDecoration(
+      color: panel, border: Border.all(color: border),
+      borderRadius: BorderRadius.circular(10)),
+    child: Row(children: [
+      Icon(icon, color: purpleLight),
+      const SizedBox(width: 13),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: const TextStyle(color: white, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 3),
+        Text(subtitle, style: const TextStyle(color: Color(0xFF91889E), fontSize: 11)),
+      ])),
+    ]),
+  );
+}
