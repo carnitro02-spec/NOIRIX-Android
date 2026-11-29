@@ -51,6 +51,25 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon assembleDebug
 
+      - name: Prepare NOIRIX emulator smoke test
+        run: |
+          cat > /tmp/noirix-smoke-test.sh <<'SCRIPT'
+          #!/usr/bin/env bash
+          set -e
+          adb install app/build/outputs/apk/debug/app-debug.apk
+          adb shell am force-stop com.noirix.wallpapers
+          adb shell monkey -p com.noirix.wallpapers 1
+          sleep 25
+          PID="$(adb shell pidof -s com.noirix.wallpapers | tr -d '\r' || true)"
+          adb logcat -d -t 3000 > emulator-logcat.txt
+          if [ -z "$PID" ]; then
+            echo "NOIRIX did not remain running after launch."
+            exit 1
+          fi
+          echo "NOIRIX launch check passed. PID: $PID"
+          SCRIPT
+          chmod +x /tmp/noirix-smoke-test.sh
+
       - name: Launch NOIRIX in cloud Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -62,18 +81,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 600
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
-          script: |
-            adb install app/build/outputs/apk/debug/app-debug.apk
-            adb shell am force-stop com.noirix.wallpapers
-            adb shell monkey -p com.noirix.wallpapers 1
-            sleep 25
-            if ! adb shell pidof -s com.noirix.wallpapers; then
-              adb logcat -d -t 3000 > emulator-logcat.txt
-              echo "NOIRIX did not remain running after launch."
-              exit 1
-            fi
-            adb logcat -d -t 3000 > emulator-logcat.txt
-            echo "NOIRIX launch check passed."
+          script: bash /tmp/noirix-smoke-test.sh
 
       - name: Upload APK and emulator logs
         if: always()
