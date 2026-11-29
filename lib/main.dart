@@ -59,7 +59,9 @@ class _SplashGateState extends State<SplashGate>
       duration: const Duration(milliseconds: 1050),
     )..forward();
     Future<void>.delayed(const Duration(milliseconds: 1450), () {
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
       );
@@ -130,10 +132,14 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() { loading = true; error = null; });
     try {
       final result = await service.fetchWallpapers();
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       setState(() { wallpapers = result; loading = false; });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       setState(() { error = e.toString(); loading = false; });
     }
   }
@@ -141,7 +147,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> loadFavorites() async {
     final prefs = await SharedPreferences.getInstance();
     final values = prefs.getStringList('noirix_favorite_ids') ?? [];
-    if (!mounted) return;
+    if (!mounted) {
+      return;
+    }
     setState(() {
       favorites = values.map(int.tryParse).whereType<int>().toSet();
     });
@@ -149,7 +157,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> toggleFavorite(int id) async {
     setState(() {
-      if (!favorites.add(id)) favorites.remove(id);
+      if (!favorites.add(id)) {
+        favorites.remove(id);
+      }
     });
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(
@@ -163,8 +173,12 @@ class _HomeScreenState extends State<HomeScreen> {
     if (category != 'All') {
       items = items.where((w) => w.category == category);
     }
-    if (tab == 1) items = items.where((w) => w.isTrending);
-    if (tab == 2) items = items.where((w) => favorites.contains(w.id));
+    if (tab == 1) {
+      items = items.where((w) => w.isTrending);
+    }
+    if (tab == 2) {
+      items = items.where((w) => favorites.contains(w.id));
+    }
     final term = query.trim().toLowerCase();
     if (term.isNotEmpty) {
       items = items.where((w) =>
@@ -346,22 +360,28 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget galleryView() {
-    if (loading) return const Center(
-      child: CircularProgressIndicator(color: purple),
-    );
-    if (error != null) return EmptyState(
-      icon: Icons.wifi_off, title: 'Could not load wallpapers',
-      message: 'Check your internet connection and try again.',
-      action: 'Retry', onAction: loadWallpapers,
-    );
+    if (loading) {
+      return const Center(
+        child: CircularProgressIndicator(color: purple),
+      );
+    }
+    if (error != null) {
+      return EmptyState(
+        icon: Icons.wifi_off, title: 'Could not load wallpapers',
+        message: 'Check your internet connection and try again.',
+        action: 'Retry', onAction: loadWallpapers,
+      );
+    }
     final items = visibleItems;
-    if (items.isEmpty) return EmptyState(
-      icon: Icons.search,
-      title: tab == 2 ? 'No favorites yet' : 'No wallpapers found',
-      message: tab == 2
-        ? 'Save wallpapers you like and they will appear here.'
-        : 'Try another category or search.',
-    );
+    if (items.isEmpty) {
+      return EmptyState(
+        icon: Icons.search,
+        title: tab == 2 ? 'No favorites yet' : 'No wallpapers found',
+        message: tab == 2
+          ? 'Save wallpapers you like and they will appear here.'
+          : 'Try another category or search.',
+      );
+    }
     return GridView.builder(
       padding: const EdgeInsets.fromLTRB(18, 2, 18, 22),
       itemCount: items.length,
@@ -491,27 +511,37 @@ class _WallpaperDetailsState extends State<WallpaperDetails> {
   }
 
   Future<void> download() async {
-    if (downloading) return;
+    if (downloading) {
+      return;
+    }
     setState(() => downloading = true);
     try {
       final response = await http.get(Uri.parse(widget.wallpaper.imageUrl))
         .timeout(const Duration(seconds: 35));
-      if (response.statusCode != 200) throw Exception('Image download failed.');
+      if (response.statusCode != 200) {
+        throw Exception('Image download failed.');
+      }
       final name = widget.wallpaper.title.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '-');
-      await Gal.putImageBytes(response.bodyBytes, name: 'NOIRIX-' + name, album: 'NOIRIX');
-      if (!mounted) return;
+      await Gal.putImageBytes(response.bodyBytes, name: 'NOIRIX-$name', album: 'NOIRIX');
+      if (!mounted) {
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content: Text('Wallpaper saved to your gallery.'),
         backgroundColor: Color(0xFF241638),
       ));
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text('Download failed: $e'),
         backgroundColor: const Color(0xFF3A1725),
       ));
     } finally {
-      if (mounted) setState(() => downloading = false);
+      if (mounted) {
+        setState(() => downloading = false);
+      }
     }
   }
 
