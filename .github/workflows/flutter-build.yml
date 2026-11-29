@@ -109,7 +109,13 @@ jobs:
 
   emulator-smoke-test:
     needs: build-and-test
+    name: Android API ${{ matrix.api-level }} compatibility
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        api-level: [29, 31, 33, 34, 35]
     steps:
       - name: Checkout app source
         uses: actions/checkout@v5
@@ -125,7 +131,7 @@ jobs:
         env:
           ANDROID_I_WANT_MY_TCG: yes
         with:
-          api-level: 35
+          api-level: ${{ matrix.api-level }}
           arch: x86_64
           profile: pixel_2
           disable-animations: true
@@ -156,6 +162,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: NOIRIX-Flutter-Emulator-Logs
+          name: NOIRIX-Flutter-Emulator-Logs-API-${{ matrix.api-level }}
           path: flutter-emulator-logcat.txt
           if-no-files-found: warn
