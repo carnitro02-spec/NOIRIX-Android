@@ -1,0 +1,83 @@
+name: NOIRIX Android Cloud Test
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/android-cloud-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out NOIRIX Android repository
+        uses: actions/checkout@v5
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Download Android Smart WebView source
+        run: |
+          curl -L --fail https://github.com/mgks/Android-SmartWebView/archive/refs/tags/8.1.1.zip -o /tmp/swv.zip
+          mkdir -p /tmp/swv-source
+          unzip -q /tmp/swv.zip -d /tmp/swv-source
+          SRC="$(find /tmp/swv-source -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          rsync -a --exclude='.github/' "$SRC/" ./
+
+      - name: Configure NOIRIX app
+        run: |
+          CONFIG="app/src/main/assets/swv.properties"
+          test -f "$CONFIG"
+          sed -i 's|^build.application.id=.*|build.application.id=com.noirix.wallpapers|' "$CONFIG"
+          sed -i 's|^build.version.code=.*|build.version.code=2|' "$CONFIG"
+          sed -i 's|^build.version.name=.*|build.version.name=1.1.1|' "$CONFIG"
+          sed -i 's|^debug.mode=.*|debug.mode=true|' "$CONFIG"
+          sed -i 's|^app.url=.*|app.url=https://carnitro02-spec.github.io/Noirix/|' "$CONFIG"
+          sed -i 's|^external.url.exception.list=.*|external.url.exception.list=carnitro02-spec.github.io|' "$CONFIG"
+          sed -i 's|^plugins.playground.enabled=.*|plugins.playground.enabled=false|' "$CONFIG"
+          sed -i 's|<string name="app_name">.*</string>|<string name="app_name">NOIRIX</string>|' app/src/main/res/values/strings.xml
+          sed -i 's|<string name="app_desc">.*</string>|<string name="app_desc">NOIRIX Wallpapers</string>|' app/src/main/res/values/strings.xml
+          sed -i "s|namespace = swvProps.getProperty('build.application.id', 'mgks.os.swv')|namespace = 'mgks.os.swv'|" app/build.gradle
+          sed -i 's/,AdMobPlugin//g; s/AdMobPlugin,//g; s/AdMobPlugin//g' "$CONFIG"
+
+      - name: Build NOIRIX debug APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Launch NOIRIX in cloud Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
+          script: |
+            adb install app/build/outputs/apk/debug/app-debug.apk
+            adb shell am force-stop com.noirix.wallpapers
+            adb shell monkey -p com.noirix.wallpapers 1
+            sleep 25
+            if ! adb shell pidof -s com.noirix.wallpapers; then
+              adb logcat -d -t 3000 > emulator-logcat.txt
+              echo "NOIRIX did not remain running after launch."
+              exit 1
+            fi
+            adb logcat -d -t 3000 > emulator-logcat.txt
+            echo "NOIRIX launch check passed."
+
+      - name: Upload APK and emulator logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: NOIRIX-Cloud-Test-Results
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            emulator-logcat.txt
+          if-no-files-found: warn
