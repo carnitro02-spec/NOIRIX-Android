@@ -632,3 +632,5 @@ class SettingsTile extends StatelessWidget {
     ]),
   );
 }
+
+// CI trigger: first Flutter build validation.
