@@ -151,11 +151,7 @@ jobs:
             sleep 25
             PID="$(adb shell pidof -s com.noirix.wallpapers | tr -d '\r' || true)"
             adb logcat -d -t 4000 > flutter-emulator-logcat.txt
-            if [ -z "$PID" ]; then
-              echo "NOIRIX did not remain running after launch."
-              grep -E "FATAL EXCEPTION|AndroidRuntime|Process: com.noirix.wallpapers" flutter-emulator-logcat.txt || true
-              exit 1
-            fi
+            test -n "$PID" || { echo "NOIRIX did not remain running after launch."; grep -E "FATAL EXCEPTION|AndroidRuntime|Process: com.noirix.wallpapers" flutter-emulator-logcat.txt || true; exit 1; }
             echo "NOIRIX Flutter launch check passed. PID: $PID"
 
       - name: Upload emulator diagnostics
