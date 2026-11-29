@@ -26,7 +26,7 @@ class Wallpaper {
 
   String get imageUrl {
     final path = image.split('/').map(Uri.encodeComponent).join('/');
-    return 'https://carnitro02-spec.github.io/Noirix/' + path;
+    return 'https://carnitro02-spec.github.io/Noirix/$path';
   }
 
   factory Wallpaper.fromJson(Map<String, dynamic> json) {
