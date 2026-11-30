@@ -52,10 +52,10 @@ jobs:
           ]
           for permission in permissions:
               if permission.split('android:name="')[1].split('"')[0] not in manifest:
-                  manifest = re.sub(r"(<manifest\\b[^>]*>)", r"\\1\\n" + permission, manifest, count=1)
+                  manifest = re.sub(r"(<manifest\b[^>]*>)", r"\1\n" + permission, manifest, count=1)
           manifest = re.sub(r'android:label="[^"]+"', 'android:label="NOIRIX"', manifest, count=1)
           if "requestLegacyExternalStorage" not in manifest:
-              manifest = re.sub(r"<application\\b", '<application android:requestLegacyExternalStorage="true"', manifest, count=1)
+              manifest = re.sub(r"<application\b", '<application android:requestLegacyExternalStorage="true"', manifest, count=1)
           manifest_path.write_text(manifest, encoding="utf-8")
 
           gradle_path = Path("android/app/build.gradle.kts")
