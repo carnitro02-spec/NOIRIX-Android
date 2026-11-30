@@ -116,11 +116,7 @@ jobs:
             adb shell monkey -p com.noirix.wallpapers 1
             sleep 25
             adb logcat -d -t 4000 > flutter-emulator-logcat.txt
-            if ! adb shell pidof -s com.noirix.wallpapers; then
-              echo "NOIRIX did not remain running after launch."
-              grep -E "FATAL EXCEPTION|AndroidRuntime|Process: com.noirix.wallpapers" flutter-emulator-logcat.txt || true
-              exit 1
-            fi
+            adb shell pidof -s com.noirix.wallpapers
             echo "NOIRIX Flutter launch check passed."
       - name: Upload emulator diagnostics
         if: always()
