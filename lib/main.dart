@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:gal/gal.dart';
@@ -213,136 +215,49 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final isHome = tab == 0;
     final live = isHome && category == 'Live';
-    final title = tab == 1 ? 'Trending Wallpapers'
-      : tab == 2 ? 'Your Favorites'
-      : category == 'All' ? 'Discover Wallpapers' : '$category Wallpapers';
+    final title = tab == 1 ? 'Trending Wallpapers' : 'Your Favorites';
 
     return Scaffold(
       body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 16, 8),
-              child: Row(
-                children: [
-                  RichText(text: const TextSpan(
-                    style: TextStyle(
-                      color: white, fontSize: 23, fontWeight: FontWeight.w900,
-                      letterSpacing: 3,
-                    ),
-                    children: [
-                      TextSpan(text: 'NOIRIX'),
-                      TextSpan(text: '.', style: TextStyle(color: purple)),
-                    ],
-                  )),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: () => selectTab(2),
-                    icon: const Icon(Icons.favorite_border, color: purpleLight),
+        child: tab == 3
+            ? Column(children: [_topBar(), Expanded(child: settingsView())])
+            : CustomScrollView(
+                slivers: [
+                  SliverPersistentHeader(
+                    pinned: true,
+                    delegate: _FixedHeaderDelegate(height: 52, child: _topBar()),
                   ),
+                  if (isHome)
+                    const SliverToBoxAdapter(child: AnimatedWelcomeBanner()),
+                  SliverPersistentHeader(
+                    pinned: true,
+                    delegate: _FixedHeaderDelegate(
+                      height: isHome ? 112 : 64,
+                      child: _searchAndCategories(isHome),
+                    ),
+                  ),
+                  if (!isHome)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 15, 18, 10),
+                        child: Text(title, style: const TextStyle(
+                          color: white, fontSize: 20, fontWeight: FontWeight.w800,
+                        )),
+                      ),
+                    ),
+                  if (live)
+                    const SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: EmptyState(
+                        icon: Icons.auto_awesome,
+                        title: 'Live Wallpapers',
+                        message: 'Live wallpapers are coming soon to NOIRIX.',
+                      ),
+                    )
+                  else
+                    _gallerySliver(),
                 ],
               ),
-            ),
-            if (tab == 3)
-              Expanded(child: settingsView())
-            else ...[
-              if (isHome) const Padding(
-                padding: EdgeInsets.fromLTRB(20, 10, 20, 18),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('WELCOME TO NOIRIX', style: TextStyle(
-                        color: purpleLight, fontSize: 10,
-                        fontWeight: FontWeight.bold, letterSpacing: 2.5,
-                      )),
-                      SizedBox(height: 9),
-                      Text('YOUR SCREEN.\nYOUR UNIVERSE.', style: TextStyle(
-                        color: white, fontSize: 30, height: 1.12,
-                        fontWeight: FontWeight.w900,
-                      )),
-                      SizedBox(height: 8),
-                      Text('Discover extraordinary wallpapers for your device.',
-                        style: TextStyle(color: Color(0xFF91889E), fontSize: 12)),
-                    ],
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18),
-                child: TextField(
-                  controller: searchController,
-                  onChanged: (v) => setState(() => query = v),
-                  decoration: InputDecoration(
-                    hintText: 'Search wallpapers...',
-                    hintStyle: const TextStyle(color: Color(0xFF756B83)),
-                    prefixIcon: const Icon(Icons.search, color: purpleLight),
-                    suffixIcon: query.isEmpty ? null : IconButton(
-                      onPressed: () {
-                        searchController.clear();
-                        setState(() => query = '');
-                      },
-                      icon: const Icon(Icons.close, color: purpleLight),
-                    ),
-                    filled: true, fillColor: panel,
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(9),
-                      borderSide: const BorderSide(color: border),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(9),
-                      borderSide: const BorderSide(color: purple),
-                    ),
-                  ),
-                ),
-              ),
-              if (isHome) SizedBox(
-                height: 55,
-                child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(18, 11, 18, 5),
-                  scrollDirection: Axis.horizontal,
-                  itemCount: categories.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    final value = categories[index];
-                    final selected = category == value;
-                    return ChoiceChip(
-                      label: Text(value),
-                      selected: selected,
-                      onSelected: (_) => setState(() => category = value),
-                      showCheckmark: false,
-                      selectedColor: purple,
-                      backgroundColor: panel,
-                      side: BorderSide(color: selected ? purple : border),
-                      labelStyle: TextStyle(
-                        color: selected ? Colors.white : const Color(0xFFA49AAF),
-                        fontSize: 11, fontWeight: FontWeight.w600,
-                      ),
-                    );
-                  },
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 15, 18, 10),
-                child: Row(children: [
-                  Expanded(child: Text(title, style: const TextStyle(
-                    color: white, fontSize: 20, fontWeight: FontWeight.w800,
-                  ))),
-                  Text(live ? 'COMING SOON' : '${visibleItems.length} WALLPAPERS',
-                    style: const TextStyle(
-                      color: purpleLight, fontSize: 9,
-                      fontWeight: FontWeight.bold, letterSpacing: 1.3,
-                    )),
-                ]),
-              ),
-              Expanded(child: live ? const EmptyState(
-                icon: Icons.auto_awesome, title: 'Live Wallpapers',
-                message: 'Live wallpapers are coming soon to NOIRIX.',
-              ) : galleryView()),
-            ],
-          ],
-        ),
       ),
       bottomNavigationBar: NavigationBar(
         backgroundColor: panel,
@@ -359,7 +274,144 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget galleryView() {
+  Widget _topBar() => Container(
+        color: bg,
+        height: 52,
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+        alignment: Alignment.centerLeft,
+        child: RichText(
+          text: const TextSpan(
+            style: TextStyle(
+              color: white, fontSize: 23, fontWeight: FontWeight.w900,
+              letterSpacing: 3,
+            ),
+            children: [
+              TextSpan(text: 'NOIRIX'),
+              TextSpan(text: '.', style: TextStyle(color: purple)),
+            ],
+          ),
+        ),
+      );
+
+  Widget _searchAndCategories(bool showCategories) => Container(
+        color: bg,
+        height: showCategories ? 112 : 64,
+        padding: EdgeInsets.only(top: showCategories ? 0 : 4, bottom: 4),
+        child: Column(children: [
+          SizedBox(
+            height: 56,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: TextField(
+                controller: searchController,
+                onChanged: (v) => setState(() => query = v),
+                decoration: InputDecoration(
+                  hintText: 'Search wallpapers...',
+                  hintStyle: const TextStyle(color: Color(0xFF756B83)),
+                  prefixIcon: const Icon(Icons.search, color: purpleLight),
+                  suffixIcon: query.isEmpty ? null : IconButton(
+                    onPressed: () {
+                      searchController.clear();
+                      setState(() => query = '');
+                    },
+                    icon: const Icon(Icons.close, color: purpleLight),
+                  ),
+                  filled: true, fillColor: panel,
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(9),
+                    borderSide: const BorderSide(color: border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(9),
+                    borderSide: const BorderSide(color: purple),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (showCategories)
+            SizedBox(
+              height: 56,
+              child: ListView.separated(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
+                scrollDirection: Axis.horizontal,
+                itemCount: categories.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final value = categories[index];
+                  final selected = category == value;
+                  return ChoiceChip(
+                    label: Text(value),
+                    selected: selected,
+                    onSelected: (_) => setState(() => category = value),
+                    showCheckmark: false,
+                    selectedColor: purple,
+                    backgroundColor: panel,
+                    side: BorderSide(color: selected ? purple : border),
+                    labelStyle: TextStyle(
+                      color: selected ? Colors.white : const Color(0xFFA49AAF),
+                      fontSize: 11, fontWeight: FontWeight.w600,
+                    ),
+                  );
+                },
+              ),
+            ),
+        ]),
+      );
+
+  Widget _gallerySliver() {
+    if (loading) {
+      return const SliverFillRemaining(
+        hasScrollBody: false,
+        child: Center(child: CircularProgressIndicator(color: purple)),
+      );
+    }
+    if (error != null) {
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: EmptyState(
+          icon: Icons.wifi_off,
+          title: 'Could not load wallpapers',
+          message: 'Check your internet connection and try again.',
+          action: 'Retry', onAction: loadWallpapers,
+        ),
+      );
+    }
+    final items = visibleItems;
+    if (items.isEmpty) {
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: EmptyState(
+          icon: Icons.search,
+          title: tab == 2 ? 'No favorites yet' : 'No wallpapers found',
+          message: tab == 2
+              ? 'Save wallpapers you like and they will appear here.'
+              : 'Try another category or search.',
+        ),
+      );
+    }
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(18, 2, 18, 22),
+      sliver: SliverGrid(
+        delegate: SliverChildBuilderDelegate(
+          (context, index) {
+            final wallpaper = items[index];
+            return WallpaperCard(
+              wallpaper: wallpaper,
+              onTap: () => openWallpaper(wallpaper),
+            );
+          },
+          childCount: items.length,
+        ),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2, crossAxisSpacing: 12,
+          mainAxisSpacing: 14, childAspectRatio: 0.59,
+        ),
+      ),
+    );
+  }
+
+  Widget settingsView()
     if (loading) {
       return const Center(
         child: CircularProgressIndicator(color: purple),
@@ -428,13 +480,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
 class WallpaperCard extends StatelessWidget {
   const WallpaperCard({
-    required this.wallpaper, required this.favorite,
-    required this.onTap, required this.onFavorite, super.key,
+    required this.wallpaper,
+    required this.onTap,
+    super.key,
   });
   final Wallpaper wallpaper;
-  final bool favorite;
   final VoidCallback onTap;
-  final VoidCallback onFavorite;
 
   @override
   Widget build(BuildContext context) => Material(
@@ -456,22 +507,6 @@ class WallpaperCard extends StatelessWidget {
             errorWidget: (_, _, _) => const ColoredBox(
               color: panel2,
               child: Center(child: Icon(Icons.broken_image_outlined, color: purpleLight)),
-            ),
-          ),
-          Positioned(
-            top: 5, right: 5,
-            child: Material(
-              color: bg.withValues(alpha: 0.78),
-              shape: const CircleBorder(),
-              child: IconButton(
-                visualDensity: VisualDensity.compact,
-                onPressed: onFavorite,
-                icon: Icon(
-                  favorite ? Icons.favorite : Icons.favorite_border,
-                  color: favorite ? const Color(0xFFFF5B9D) : Colors.white,
-                  size: 19,
-                ),
-              ),
             ),
           ),
         ])),
@@ -664,3 +699,88 @@ class SettingsTile extends StatelessWidget {
 }
 
 // CI trigger: first Flutter build validation.
+
+class _FixedHeaderDelegate extends SliverPersistentHeaderDelegate {
+  const _FixedHeaderDelegate({required this.height, required this.child});
+
+  final double height;
+  final Widget child;
+
+  @override
+  double get minExtent => height;
+
+  @override
+  double get maxExtent => height;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) =>
+      child;
+
+  @override
+  bool shouldRebuild(covariant _FixedHeaderDelegate oldDelegate) =>
+      height != oldDelegate.height || child != oldDelegate.child;
+}
+
+class AnimatedWelcomeBanner extends StatefulWidget {
+  const AnimatedWelcomeBanner({super.key});
+
+  @override
+  State<AnimatedWelcomeBanner> createState() => _AnimatedWelcomeBannerState();
+}
+
+class _AnimatedWelcomeBannerState extends State<AnimatedWelcomeBanner> {
+  Timer? _timer;
+  bool _showSecondMessage = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (mounted) setState(() => _showSecondMessage = !_showSecondMessage);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: 112,
+        width: double.infinity,
+        color: bg,
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
+        child: ClipRect(
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 700),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (child, animation) {
+              final isLeaving = animation.status == AnimationStatus.reverse;
+              final offset = isLeaving
+                  ? Tween<Offset>(begin: const Offset(-0.35, 0), end: Offset.zero)
+                  : Tween<Offset>(begin: const Offset(0.35, 0), end: Offset.zero);
+              return SlideTransition(
+                position: animation.drive(offset),
+                child: FadeTransition(opacity: animation, child: child),
+              );
+            },
+            child: Text(
+              _showSecondMessage
+                  ? 'Your Wallpaper, Your Universe'
+                  : 'Welcome to NOIRIX',
+              key: ValueKey<bool>(_showSecondMessage),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: white, fontSize: 23, height: 1.12,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+        ),
+      );
+}
