@@ -4,7 +4,9 @@ on:
   push:
     branches:
       - flutter-migration
+      - android-foundation
     paths:
+      - "android/**"
       - "lib/**"
       - "test/**"
       - "pubspec.yaml"
@@ -47,50 +49,20 @@ jobs:
       - name: Run unit tests
         run: flutter test --no-pub
 
-      - name: Generate Android platform project
+      - name: Verify permanent Android project and NOIRIX identity
+        shell: bash
         run: |
-          flutter create --platforms=android --org com.noirix --project-name wallpapers /tmp/noirix-scaffold
-          cp -R /tmp/noirix-scaffold/android ./android
-
-      - name: Configure Android app identity and gallery permissions
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
-          manifest = manifest_path.read_text(encoding="utf-8")
-          if "android.permission.INTERNET" not in manifest:
-              manifest = re.sub(
-                  r"(<manifest\b[^>]*>)",
-                  r'\1\n    <uses-permission android:name="android.permission.INTERNET" />',
-                  manifest,
-                  count=1,
-              )
-          if "android.permission.WRITE_EXTERNAL_STORAGE" not in manifest:
-              manifest = re.sub(
-                  r"(<manifest\b[^>]*>)",
-                  r'\1\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />',
-                  manifest,
-                  count=1,
-              )
-          manifest = re.sub(r'android:label="[^"]+"', 'android:label="NOIRIX"', manifest, count=1)
-          if "requestLegacyExternalStorage" not in manifest:
-              manifest = re.sub(
-                  r"<application\b",
-                  '<application android:requestLegacyExternalStorage="true"',
-                  manifest,
-                  count=1,
-              )
-          manifest_path.write_text(manifest, encoding="utf-8")
-
-          gradle_path = Path("android/app/build.gradle.kts")
-          gradle = gradle_path.read_text(encoding="utf-8")
-          gradle = gradle.replace("minSdk = flutter.minSdkVersion", "minSdk = 24")
-          if "minSdk = 24" not in gradle:
-              raise SystemExit("Could not set Android minSdk to 24.")
-          gradle_path.write_text(gradle, encoding="utf-8")
-          PY
+          set -euo pipefail
+          test -f android/settings.gradle.kts
+          test -f android/gradle/wrapper/gradle-wrapper.properties
+          test -f android/app/src/main/AndroidManifest.xml
+          grep -q 'namespace = "com.noirix.wallpapers"' android/app/build.gradle.kts
+          grep -q 'applicationId = "com.noirix.wallpapers"' android/app/build.gradle.kts
+          grep -q 'minSdk = 24' android/app/build.gradle.kts
+          grep -q 'android:label="NOIRIX"' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.WRITE_EXTERNAL_STORAGE' android/app/src/main/AndroidManifest.xml
+          echo "Permanent Android project and NOIRIX package identity verified."
 
       - name: Build release APK
         run: flutter build apk --release
@@ -138,7 +110,17 @@ jobs:
           emulator-boot-timeout: 600
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
           script: |
-            set -e; APK_PATH="$(find build-output -type f -name app-release.apk -print -quit)"; test -n "$APK_PATH" || { echo "Release APK not found"; find build-output -maxdepth 5 -type f -print; exit 1; }; adb install -r "$APK_PATH"; adb shell am force-stop com.noirix.wallpapers; adb shell monkey -p com.noirix.wallpapers 1; sleep 25; PID="$(adb shell pidof -s com.noirix.wallpapers | tr -d '\\r' || true)"; adb logcat -d -t 4000 > flutter-emulator-logcat.txt; test -n "$PID" || { echo "NOIRIX did not remain running after launch."; grep -E "FATAL EXCEPTION|AndroidRuntime|Process: com.noirix.wallpapers" flutter-emulator-logcat.txt || true; exit 1; }; echo "NOIRIX Flutter launch check passed. PID: $PID"
+            set -e
+            APK_PATH="$(find build-output -type f -name app-release.apk -print -quit)"
+            test -n "$APK_PATH" || { echo "Release APK not found"; find build-output -maxdepth 5 -type f -print; exit 1; }
+            adb install -r "$APK_PATH"
+            adb shell am force-stop com.noirix.wallpapers
+            adb shell monkey -p com.noirix.wallpapers 1
+            sleep 25
+            PID="$(adb shell pidof -s com.noirix.wallpapers | tr -d '\r' || true)"
+            adb logcat -d -t 4000 > flutter-emulator-logcat.txt
+            test -n "$PID" || { echo "NOIRIX did not remain running after launch."; grep -E "FATAL EXCEPTION|AndroidRuntime|Process: com.noirix.wallpapers" flutter-emulator-logcat.txt || true; exit 1; }
+            echo "NOIRIX Flutter launch check passed. PID: $PID"
       - name: Upload emulator diagnostics
         if: always()
         uses: actions/upload-artifact@v6
