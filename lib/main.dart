@@ -405,7 +405,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 2, crossAxisSpacing: 12,
-          mainAxisSpacing: 14, childAspectRatio: 0.59,
+          mainAxisSpacing: 14, childAspectRatio: 0.49,
         ),
       ),
     );
@@ -453,8 +453,9 @@ class WallpaperCard extends StatelessWidget {
     child: InkWell(
       onTap: onTap,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(child: Stack(fit: StackFit.expand, children: [
-          CachedNetworkImage(
+        AspectRatio(
+          aspectRatio: 9 / 16,
+          child: CachedNetworkImage(
             imageUrl: wallpaper.imageUrl, fit: BoxFit.cover,
             placeholder: (_, _) => Container(
               color: panel2,
@@ -467,7 +468,7 @@ class WallpaperCard extends StatelessWidget {
               child: Center(child: Icon(Icons.broken_image_outlined, color: purpleLight)),
             ),
           ),
-        ])),
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
