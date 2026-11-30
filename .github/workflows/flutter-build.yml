@@ -111,16 +111,17 @@ jobs:
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
           script: |
             set -e
-            APK_PATH="$(find build-output -type f -name app-release.apk -print -quit)"
-            test -n "$APK_PATH" || { echo "Release APK not found"; find build-output -maxdepth 5 -type f -print; exit 1; }
-            adb install -r "$APK_PATH"
+            adb install -r build-output/flutter-apk/app-release.apk
             adb shell am force-stop com.noirix.wallpapers
             adb shell monkey -p com.noirix.wallpapers 1
             sleep 25
-            PID="$(adb shell pidof -s com.noirix.wallpapers | tr -d '\r' || true)"
             adb logcat -d -t 4000 > flutter-emulator-logcat.txt
-            test -n "$PID" || { echo "NOIRIX did not remain running after launch."; grep -E "FATAL EXCEPTION|AndroidRuntime|Process: com.noirix.wallpapers" flutter-emulator-logcat.txt || true; exit 1; }
-            echo "NOIRIX Flutter launch check passed. PID: $PID"
+            if ! adb shell pidof -s com.noirix.wallpapers; then
+              echo "NOIRIX did not remain running after launch."
+              grep -E "FATAL EXCEPTION|AndroidRuntime|Process: com.noirix.wallpapers" flutter-emulator-logcat.txt || true
+              exit 1
+            fi
+            echo "NOIRIX Flutter launch check passed."
       - name: Upload emulator diagnostics
         if: always()
         uses: actions/upload-artifact@v6
