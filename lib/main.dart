@@ -411,48 +411,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget settingsView()
-    if (loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: purple),
-      );
-    }
-    if (error != null) {
-      return EmptyState(
-        icon: Icons.wifi_off, title: 'Could not load wallpapers',
-        message: 'Check your internet connection and try again.',
-        action: 'Retry', onAction: loadWallpapers,
-      );
-    }
-    final items = visibleItems;
-    if (items.isEmpty) {
-      return EmptyState(
-        icon: Icons.search,
-        title: tab == 2 ? 'No favorites yet' : 'No wallpapers found',
-        message: tab == 2
-          ? 'Save wallpapers you like and they will appear here.'
-          : 'Try another category or search.',
-      );
-    }
-    return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(18, 2, 18, 22),
-      itemCount: items.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2, crossAxisSpacing: 12,
-        mainAxisSpacing: 14, childAspectRatio: 0.59,
-      ),
-      itemBuilder: (context, index) {
-        final wallpaper = items[index];
-        return WallpaperCard(
-          wallpaper: wallpaper,
-          favorite: favorites.contains(wallpaper.id),
-          onTap: () => openWallpaper(wallpaper),
-          onFavorite: () => toggleFavorite(wallpaper.id),
-        );
-      },
-    );
-  }
-
   Widget settingsView() => ListView(
     padding: const EdgeInsets.all(20),
     children: [
