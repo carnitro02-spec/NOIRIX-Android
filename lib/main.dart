@@ -198,15 +198,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void openWallpaper(Wallpaper wallpaper) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: panel,
-      builder: (_) => WallpaperDetails(
-        wallpaper: wallpaper,
-        isFavorite: favorites.contains(wallpaper.id),
-        onFavorite: () { toggleFavorite(wallpaper.id); },
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => WallpaperDetails(
+          wallpaper: wallpaper,
+          isFavorite: favorites.contains(wallpaper.id),
+          onFavorite: () { toggleFavorite(wallpaper.id); },
+        ),
       ),
     );
   }
@@ -538,65 +537,156 @@ class _WallpaperDetailsState extends State<WallpaperDetails> {
     }
   }
 
+  bool showingInfo = false;
+
+  Widget _controlSurface({required Widget child, required VoidCallback onTap, double size = 48}) {
+    return Material(
+      color: Colors.black.withValues(alpha: 0.58),
+      shape: const CircleBorder(side: BorderSide(color: border, width: 1)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(width: size, height: size, child: Center(child: child)),
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(18, 12, 18, 18 + MediaQuery.viewInsetsOf(context).bottom),
-    child: SingleChildScrollView(child: Column(
-      mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: bg,
+    body: Stack(
+      fit: StackFit.expand,
       children: [
-        Center(child: Container(width: 38, height: 4,
-          decoration: BoxDecoration(color: border, borderRadius: BorderRadius.circular(8)))),
-        const SizedBox(height: 15),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: AspectRatio(aspectRatio: 9 / 13,
+        Center(
+          child: AspectRatio(
+            aspectRatio: 9 / 16,
             child: CachedNetworkImage(
-              imageUrl: widget.wallpaper.imageUrl, fit: BoxFit.contain,
-              placeholder: (_, _) => const Center(child: CircularProgressIndicator(color: purple)),
-              errorWidget: (_, _, _) => const Center(child: Icon(Icons.broken_image)),
+              imageUrl: widget.wallpaper.imageUrl,
+              fit: BoxFit.cover,
+              placeholder: (_, _) => const Center(
+                child: CircularProgressIndicator(color: purple),
+              ),
+              errorWidget: (_, _, _) => const Center(
+                child: Icon(Icons.broken_image_outlined, color: purpleLight, size: 36),
+              ),
             ),
           ),
         ),
-        const SizedBox(height: 14),
-        Row(children: [
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(widget.wallpaper.category.toUpperCase(), style: const TextStyle(
-              color: purpleLight, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1.5)),
-            const SizedBox(height: 5),
-            Text(widget.wallpaper.title, style: const TextStyle(
-              color: white, fontSize: 21, fontWeight: FontWeight.w800)),
-          ])),
-          IconButton(
-            onPressed: () {
-              setState(() => favorite = !favorite);
-              widget.onFavorite();
-            },
-            icon: Icon(favorite ? Icons.favorite : Icons.favorite_border,
-              color: favorite ? const Color(0xFFFF5B9D) : purpleLight, size: 26),
+        if (showingInfo)
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => showingInfo = false),
+              child: ColoredBox(color: Colors.black.withValues(alpha: 0.28)),
+            ),
           ),
-        ]),
-        if (widget.wallpaper.description.isNotEmpty) ...[
-          const SizedBox(height: 7),
-          Text(widget.wallpaper.description, style: const TextStyle(
-            color: Color(0xFFB0A7BC), fontSize: 12, height: 1.5)),
-        ],
-        const SizedBox(height: 17),
-        SizedBox(width: double.infinity, height: 52,
-          child: FilledButton.icon(
-            onPressed: downloading ? null : download,
-            style: FilledButton.styleFrom(
-              backgroundColor: purple, foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
-            icon: downloading
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(
-                  strokeWidth: 2, color: Colors.white))
-              : const Icon(Icons.download_rounded),
-            label: Text(downloading ? 'SAVING WALLPAPER...' : 'FREE DOWNLOAD',
-              style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1)),
+        if (showingInfo)
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 100 + MediaQuery.paddingOf(context).bottom,
+            child: GestureDetector(
+              onTap: () {},
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: panel.withValues(alpha: 0.97),
+                  border: Border.all(color: border),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.wallpaper.category.toUpperCase(),
+                      style: const TextStyle(
+                        color: purpleLight, fontSize: 10,
+                        fontWeight: FontWeight.bold, letterSpacing: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      widget.wallpaper.title,
+                      style: const TextStyle(
+                        color: white, fontSize: 19, fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (widget.wallpaper.description.isNotEmpty) ...[
+                      const SizedBox(height: 7),
+                      Text(
+                        widget.wallpaper.description,
+                        style: const TextStyle(
+                          color: Color(0xFFB0A7BC), fontSize: 12, height: 1.5,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        Positioned(
+          top: 8,
+          left: 12,
+          child: SafeArea(
+            child: _controlSurface(
+              onTap: () => Navigator.of(context).pop(),
+              child: const Icon(Icons.close_rounded, color: white, size: 25),
+            ),
+          ),
+        ),
+        Positioned(
+          top: 8,
+          right: 12,
+          child: SafeArea(
+            child: _controlSurface(
+              onTap: () {
+                setState(() => favorite = !favorite);
+                widget.onFavorite();
+              },
+              child: Icon(
+                favorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                color: favorite ? const Color(0xFFFF5B9D) : white,
+                size: 24,
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          bottom: 16 + MediaQuery.paddingOf(context).bottom,
+          left: 0,
+          right: 0,
+          child: Center(
+            child: _controlSurface(
+              size: 58,
+              onTap: downloading ? () {} : download,
+              child: downloading
+                  ? const SizedBox(
+                      width: 22, height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: white),
+                    )
+                  : const Icon(Icons.arrow_downward_rounded, color: white, size: 29),
+            ),
+          ),
+        ),
+        Positioned(
+          right: 12,
+          bottom: 21 + MediaQuery.paddingOf(context).bottom,
+          child: _controlSurface(
+            onTap: () => setState(() => showingInfo = !showingInfo),
+            child: const Text(
+              'i',
+              style: TextStyle(
+                color: white, fontSize: 29, height: 1,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ),
       ],
-    )),
+    ),
   );
 }
 
