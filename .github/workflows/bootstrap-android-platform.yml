@@ -1,0 +1,88 @@
+name: NOIRIX Android Platform Bootstrap
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: noirix-android-platform-bootstrap
+  cancel-in-progress: false
+
+jobs:
+  generate-android-platform:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out NOIRIX Flutter app
+        uses: actions/checkout@v5
+        with:
+          ref: android-foundation
+          fetch-depth: 0
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.41.0"
+          cache: true
+
+      - name: Generate permanent Android platform files
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f pubspec.yaml
+          test ! -d android
+          flutter create --platforms=android --org com.noirix --project-name wallpapers /tmp/noirix-scaffold
+          cp -R /tmp/noirix-scaffold/android ./android
+
+      - name: Apply existing NOIRIX Android identity and permissions
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          manifest = manifest_path.read_text(encoding="utf-8")
+          permissions = [
+              '    <uses-permission android:name="android.permission.INTERNET" />',
+              '    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />',
+          ]
+          for permission in permissions:
+              if permission.split('android:name="')[1].split('"')[0] not in manifest:
+                  manifest = re.sub(r"(<manifest\\b[^>]*>)", r"\\1\\n" + permission, manifest, count=1)
+          manifest = re.sub(r'android:label="[^"]+"', 'android:label="NOIRIX"', manifest, count=1)
+          if "requestLegacyExternalStorage" not in manifest:
+              manifest = re.sub(r"<application\\b", '<application android:requestLegacyExternalStorage="true"', manifest, count=1)
+          manifest_path.write_text(manifest, encoding="utf-8")
+
+          gradle_path = Path("android/app/build.gradle.kts")
+          gradle = gradle_path.read_text(encoding="utf-8")
+          gradle = gradle.replace("minSdk = flutter.minSdkVersion", "minSdk = 24")
+          if "minSdk = 24" not in gradle:
+              raise SystemExit("Could not set Android minSdk to 24.")
+          gradle_path.write_text(gradle, encoding="utf-8")
+          PY
+
+      - name: Verify package identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -R 'namespace = "com.noirix.wallpapers"' android/app/build.gradle.kts
+          grep -R 'applicationId = "com.noirix.wallpapers"' android/app/build.gradle.kts
+          grep -q 'android:label="NOIRIX"' android/app/src/main/AndroidManifest.xml
+
+      - name: Commit permanent Android platform
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android
+          git diff --cached --quiet && { echo "No Android platform changes to commit."; exit 0; }
+          git commit -m "Add permanent Flutter Android platform project"
+          git push origin HEAD:android-foundation
