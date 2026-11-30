@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:gal/gal.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:share_plus/share_plus.dart';
 import 'models/wallpaper.dart';
 import 'services/wallpaper_service.dart';
 
@@ -496,6 +497,7 @@ class WallpaperDetails extends StatefulWidget {
 class _WallpaperDetailsState extends State<WallpaperDetails> {
   late bool favorite;
   bool downloading = false;
+  bool sharing = false;
   @override
   void initState() {
     super.initState();
@@ -533,6 +535,58 @@ class _WallpaperDetailsState extends State<WallpaperDetails> {
     } finally {
       if (mounted) {
         setState(() => downloading = false);
+      }
+    }
+  }
+
+  Future<void> shareWallpaper() async {
+    if (sharing) {
+      return;
+    }
+    setState(() => sharing = true);
+    try {
+      final response = await http.get(Uri.parse(widget.wallpaper.imageUrl))
+          .timeout(const Duration(seconds: 35));
+      if (response.statusCode != 200) {
+        throw Exception('Image could not be loaded.');
+      }
+      final imagePath = Uri.parse(widget.wallpaper.imageUrl).path.toLowerCase();
+      final extension = imagePath.endsWith('.png')
+          ? 'png'
+          : imagePath.endsWith('.webp')
+              ? 'webp'
+              : imagePath.endsWith('.gif')
+                  ? 'gif'
+                  : 'jpg';
+      final mimeType = switch (extension) {
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        'gif' => 'image/gif',
+        _ => 'image/jpeg',
+      };
+      final name = widget.wallpaper.title
+          .replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '-');
+      await Share.shareXFiles(
+        [
+          XFile.fromData(
+            response.bodyBytes,
+            mimeType: mimeType,
+            name: 'NOIRIX-$name.$extension',
+          ),
+        ],
+        text: widget.wallpaper.title,
+      );
+    } catch (e) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Could not share this wallpaper. Please try again.'),
+        backgroundColor: Color(0xFF3A1725),
+      ));
+    } finally {
+      if (mounted) {
+        setState(() => sharing = false);
       }
     }
   }
@@ -672,7 +726,7 @@ class _WallpaperDetailsState extends State<WallpaperDetails> {
           ),
         ),
         Positioned(
-          right: 12,
+          left: 12,
           bottom: 21 + MediaQuery.paddingOf(context).bottom,
           child: _controlSurface(
             onTap: () => setState(() => showingInfo = !showingInfo),
@@ -683,6 +737,21 @@ class _WallpaperDetailsState extends State<WallpaperDetails> {
                 fontWeight: FontWeight.w600,
               ),
             ),
+          ),
+        ),
+        Positioned(
+          right: 12,
+          bottom: 21 + MediaQuery.paddingOf(context).bottom,
+          child: _controlSurface(
+            onTap: sharing ? () {} : shareWallpaper,
+            child: sharing
+                ? const SizedBox(
+                    width: 21, height: 21,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2, color: white,
+                    ),
+                  )
+                : const Icon(Icons.share_rounded, color: white, size: 23),
           ),
         ),
       ],
