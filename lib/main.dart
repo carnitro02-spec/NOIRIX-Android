@@ -404,8 +404,8 @@ class _HomeScreenState extends State<HomeScreen> {
           childCount: items.length,
         ),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2, crossAxisSpacing: 12,
-          mainAxisSpacing: 14, childAspectRatio: 0.49,
+          crossAxisCount: 3, crossAxisSpacing: 12,
+          mainAxisSpacing: 14, childAspectRatio: 0.45,
         ),
       ),
     );
@@ -456,7 +456,7 @@ class WallpaperCard extends StatelessWidget {
         AspectRatio(
           aspectRatio: 9 / 16,
           child: CachedNetworkImage(
-            imageUrl: wallpaper.imageUrl, fit: BoxFit.cover,
+            imageUrl: wallpaper.imageUrl, fit: BoxFit.contain,
             placeholder: (_, _) => Container(
               color: panel2,
               child: const Center(child: CircularProgressIndicator(
