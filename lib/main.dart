@@ -499,10 +499,76 @@ class _WallpaperDetailsState extends State<WallpaperDetails> {
   late bool favorite;
   bool downloading = false;
   bool sharing = false;
+  OverlayEntry? _downloadToastEntry;
+  Timer? _downloadToastTimer;
+
   @override
   void initState() {
     super.initState();
     favorite = widget.isFavorite;
+  }
+
+  @override
+  void dispose() {
+    _downloadToastTimer?.cancel();
+    _downloadToastEntry?.remove();
+    super.dispose();
+  }
+
+  void _showDownloadSuccessToast() {
+    _downloadToastTimer?.cancel();
+    _downloadToastEntry?.remove();
+
+    final overlay = Overlay.of(context);
+    _downloadToastEntry = OverlayEntry(
+      builder: (context) => Positioned(
+        top: MediaQuery.paddingOf(context).top + 12,
+        left: 0,
+        right: 0,
+        child: IgnorePointer(
+          child: Center(
+            child: Material(
+              color: Colors.transparent,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF241536),
+                  borderRadius: BorderRadius.circular(40),
+                  border: Border.all(color: border, width: 0.7),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.check_rounded,
+                      color: Color(0xFF22C55E),
+                      size: 19,
+                    ),
+                    SizedBox(width: 7),
+                    Text(
+                      'Downloaded',
+                      style: TextStyle(
+                        color: white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    overlay.insert(_downloadToastEntry!);
+    _downloadToastTimer = Timer(const Duration(seconds: 2), () {
+      _downloadToastEntry?.remove();
+      _downloadToastEntry = null;
+    });
   }
 
   Future<void> download() async {
@@ -521,10 +587,7 @@ class _WallpaperDetailsState extends State<WallpaperDetails> {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Wallpaper saved to your gallery.'),
-        backgroundColor: Color(0xFF241638),
-      ));
+      _showDownloadSuccessToast();
     } catch (e) {
       if (!mounted) {
         return;
