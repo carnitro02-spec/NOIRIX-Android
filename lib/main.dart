@@ -752,12 +752,44 @@ class _WallpaperDetailsState extends State<WallpaperDetails> {
                       strokeWidth: 2, color: white,
                     ),
                   )
-                : const Icon(Icons.share_rounded, color: white, size: 23),
+                : const CustomPaint(
+                    size: Size(25, 25),
+                    painter: _CurvedShareArrowPainter(),
+                  ),
           ),
         ),
       ],
     ),
   );
+}
+
+class _CurvedShareArrowPainter extends CustomPainter {
+  const _CurvedShareArrowPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final curve = Path()
+      ..moveTo(4.5, size.height - 4)
+      ..cubicTo(4.5, size.height * 0.48, size.width * 0.42,
+          size.height * 0.27, size.width - 4, size.height * 0.27);
+    canvas.drawPath(curve, paint);
+
+    final arrowHead = Path()
+      ..moveTo(size.width * 0.56, 2.5)
+      ..lineTo(size.width - 3, size.height * 0.27)
+      ..lineTo(size.width * 0.56, size.height * 0.53);
+    canvas.drawPath(arrowHead, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _CurvedShareArrowPainter oldDelegate) => false;
 }
 
 class EmptyState extends StatelessWidget {
