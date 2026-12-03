@@ -30,6 +30,9 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Set up Gradle dependency cache
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -64,11 +67,65 @@ jobs:
           grep -q 'android.permission.WRITE_EXTERNAL_STORAGE' android/app/src/main/AndroidManifest.xml
           echo "Permanent Android project and NOIRIX package identity verified."
 
-      - name: Build release APK
-        run: flutter build apk --release
+      - name: Build release APK with transient network retry
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_with_transient_retry() {
+            local attempt=1 status=0 log
+            while [ "$attempt" -le 3 ]; do
+              log="$(mktemp)"
+              if "$@" >"$log" 2>&1; then
+                cat "$log"
+                rm -f "$log"
+                return 0
+              else
+                status=$?
+              fi
+              cat "$log"
+              if [ "$attempt" -lt 3 ] && grep -Eqi '429|Too Many Requests|HTTP (500|502|503|504)|Read timed out|Connection reset|Could not (GET|HEAD)' "$log"; then
+                echo "Transient dependency/network failure; retrying attempt $((attempt + 1)) of 3."
+                rm -f "$log"
+                sleep $((attempt * 30))
+                attempt=$((attempt + 1))
+                continue
+              fi
+              rm -f "$log"
+              return "$status"
+            done
+            return 1
+          }
+          run_with_transient_retry flutter build apk --release
 
-      - name: Build test App Bundle (Play Store signing is not configured yet)
-        run: flutter build appbundle --release
+      - name: Build test App Bundle with transient network retry (Play Store signing is not configured yet)
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_with_transient_retry() {
+            local attempt=1 status=0 log
+            while [ "$attempt" -le 3 ]; do
+              log="$(mktemp)"
+              if "$@" >"$log" 2>&1; then
+                cat "$log"
+                rm -f "$log"
+                return 0
+              else
+                status=$?
+              fi
+              cat "$log"
+              if [ "$attempt" -lt 3 ] && grep -Eqi '429|Too Many Requests|HTTP (500|502|503|504)|Read timed out|Connection reset|Could not (GET|HEAD)' "$log"; then
+                echo "Transient dependency/network failure; retrying attempt $((attempt + 1)) of 3."
+                rm -f "$log"
+                sleep $((attempt * 30))
+                attempt=$((attempt + 1))
+                continue
+              fi
+              rm -f "$log"
+              return "$status"
+            done
+            return 1
+          }
+          run_with_transient_retry flutter build appbundle --release
 
       - name: Upload NOIRIX Flutter build
         uses: actions/upload-artifact@v6
