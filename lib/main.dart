@@ -405,7 +405,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 3, crossAxisSpacing: 12,
-          mainAxisSpacing: 14, childAspectRatio: 0.45,
+          mainAxisSpacing: 14, childAspectRatio: 9 / 16,
         ),
       ),
     );
