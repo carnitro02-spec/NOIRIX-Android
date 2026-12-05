@@ -13,7 +13,8 @@ fi
 echo "Waiting for Android Package Manager to become available..."
 package_manager_ready=false
 for attempt in $(seq 1 60); do
-  if adb shell pm list packages >/dev/null 2>&1; then
+  package_list="$(adb shell pm list packages 2>&1 || true)"
+  if grep -q '^package:' <<< "$package_list"; then
     package_manager_ready=true
     echo "Android Package Manager is responding."
     break
@@ -39,8 +40,8 @@ adb logcat -d -t 4000 > "$LOG_FILE"
 
 if [[ -z "$app_pid" ]]; then
   echo "NOIRIX process did not remain running after launch."
-  if grep -Eq 'FATAL EXCEPTION|AndroidRuntime|com\\.noirix\\.wallpapers' "$LOG_FILE"; then
-    grep -E 'FATAL EXCEPTION|AndroidRuntime|com\\.noirix\\.wallpapers' "$LOG_FILE" | tail -80 || true
+  if grep -Eq 'FATAL EXCEPTION|AndroidRuntime|com\.noirix\.wallpapers' "$LOG_FILE"; then
+    grep -E 'FATAL EXCEPTION|AndroidRuntime|com\.noirix\.wallpapers' "$LOG_FILE" | tail -80 || true
   fi
   exit 1
 fi
