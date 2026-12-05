@@ -170,20 +170,13 @@ jobs:
             set -euo pipefail
             adb install -r build-output/flutter-apk/app-release.apk
             adb shell am force-stop com.noirix.wallpapers
-            adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.noirix.wallpapers
-
-            app_pid=""
-            for attempt in $(seq 1 12); do
-              app_pid="$(adb shell pidof -s com.noirix.wallpapers | tr -d '\r' || true)"
-              if [ -n "$app_pid" ]; then
-                echo "NOIRIX process detected: $app_pid"
-                break
-              fi
-              echo "Waiting for NOIRIX to finish starting (attempt $attempt/12)..."
-              sleep 5
-            done
-
+            adb shell am start -n com.noirix.wallpapers/.MainActivity
+            sleep 10
+            app_pid="$(adb shell pidof -s com.noirix.wallpapers | tr -d '\r' || true)"
             adb logcat -d -t 4000 > flutter-emulator-logcat.txt
+            if [ -n "$app_pid" ]; then
+              echo "NOIRIX process detected: $app_pid"
+            fi
             if [ -z "$app_pid" ]; then
               echo "NOIRIX process did not remain running after launch."
               if grep -Eq 'FATAL EXCEPTION|AndroidRuntime|com\.noirix\.wallpapers' flutter-emulator-logcat.txt; then
