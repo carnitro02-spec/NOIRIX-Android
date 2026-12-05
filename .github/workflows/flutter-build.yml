@@ -12,6 +12,7 @@ on:
       - "pubspec.yaml"
       - "analysis_options.yaml"
       - ".github/workflows/flutter-build.yml"
+      - ".github/scripts/**"
   workflow_dispatch:
 
 permissions:
@@ -166,25 +167,8 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 600
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
-          script: |
-            set -euo pipefail
-            adb install -r build-output/flutter-apk/app-release.apk
-            adb shell am force-stop com.noirix.wallpapers
-            adb shell am start -n com.noirix.wallpapers/.MainActivity
-            sleep 10
-            app_pid="$(adb shell pidof -s com.noirix.wallpapers | tr -d '\r' || true)"
-            adb logcat -d -t 4000 > flutter-emulator-logcat.txt
-            if [ -n "$app_pid" ]; then
-              echo "NOIRIX process detected: $app_pid"
-            fi
-            if [ -z "$app_pid" ]; then
-              echo "NOIRIX process did not remain running after launch."
-              if grep -Eq 'FATAL EXCEPTION|AndroidRuntime|com\.noirix\.wallpapers' flutter-emulator-logcat.txt; then
-                grep -E 'FATAL EXCEPTION|AndroidRuntime|com\.noirix\.wallpapers' flutter-emulator-logcat.txt | tail -80 || true
-              fi
-              exit 1
-            fi
-            echo "NOIRIX Flutter launch check passed."
+          script: bash .github/scripts/android-smoke-test.sh
+
       - name: Upload emulator diagnostics
         if: always()
         uses: actions/upload-artifact@v6
