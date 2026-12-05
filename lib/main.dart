@@ -445,57 +445,6 @@ class WallpaperCard extends StatelessWidget {
   final Wallpaper wallpaper;
   final VoidCallback onTap;
 
-  void _showWallpaperInfo(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: panel,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-        side: BorderSide(color: border),
-      ),
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                wallpaper.category.toUpperCase(),
-                style: const TextStyle(
-                  color: purpleLight,
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.5,
-                ),
-              ),
-              const SizedBox(height: 7),
-              Text(
-                wallpaper.title,
-                style: const TextStyle(
-                  color: white,
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              if (wallpaper.description.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(
-                  wallpaper.description,
-                  style: const TextStyle(
-                    color: Color(0xFFB0A7BC),
-                    fontSize: 12,
-                    height: 1.5,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) => Material(
     color: panel,
@@ -519,35 +468,6 @@ class WallpaperCard extends StatelessWidget {
               errorWidget: (_, _, _) => const ColoredBox(
                 color: panel2,
                 child: Center(child: Icon(Icons.broken_image_outlined, color: purpleLight)),
-              ),
-            ),
-          ),
-          Positioned(
-            top: 6,
-            right: 6,
-            child: Material(
-              color: Colors.black.withValues(alpha: 0.62),
-              shape: const CircleBorder(
-                side: BorderSide(color: border, width: 0.8),
-              ),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: () => _showWallpaperInfo(context),
-                child: const SizedBox(
-                  width: 28,
-                  height: 28,
-                  child: Center(
-                    child: Text(
-                      'i',
-                      style: TextStyle(
-                        color: white,
-                        fontSize: 18,
-                        height: 1,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
               ),
             ),
           ),
