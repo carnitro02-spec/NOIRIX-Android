@@ -712,17 +712,17 @@ class _WallpaperDetailsState extends State<WallpaperDetails> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      widget.wallpaper.category.toUpperCase(),
+                      widget.wallpaper.title,
                       style: const TextStyle(
-                        color: purpleLight, fontSize: 10,
-                        fontWeight: FontWeight.bold, letterSpacing: 1.5,
+                        color: white, fontSize: 19, fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      widget.wallpaper.title,
+                      widget.wallpaper.category.toUpperCase(),
                       style: const TextStyle(
-                        color: white, fontSize: 19, fontWeight: FontWeight.w800,
+                        color: purpleLight, fontSize: 10,
+                        fontWeight: FontWeight.bold, letterSpacing: 1.5,
                       ),
                     ),
                     if (widget.wallpaper.description.isNotEmpty) ...[
