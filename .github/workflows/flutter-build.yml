@@ -140,10 +140,11 @@ jobs:
   emulator-smoke-test:
     needs: build-and-test
     name: Android API ${{ matrix.api-level }} compatibility
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      max-parallel: 2
+      # Run emulators sequentially to avoid competing for the hosted runner's limited CPU/RAM.
+      max-parallel: 1
       matrix:
         api-level: [29, 31, 33, 34, 35]
     steps:
@@ -164,8 +165,7 @@ jobs:
           api-level: ${{ matrix.api-level }}
           arch: x86_64
           profile: pixel_2
-          # Avoid post-boot Settings service calls; API 35 runner returned Broken pipe here.
-          # Animation state is not required for this app-launch smoke test.
+          # Keep emulator startup predictable on the stable Ubuntu 24.04 runner.
           disable-animations: false
           emulator-boot-timeout: 600
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
