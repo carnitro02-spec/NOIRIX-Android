@@ -164,7 +164,9 @@ jobs:
           api-level: ${{ matrix.api-level }}
           arch: x86_64
           profile: pixel_2
-          disable-animations: true
+          # Avoid post-boot Settings service calls; API 35 runner returned Broken pipe here.
+          # Animation state is not required for this app-launch smoke test.
+          disable-animations: false
           emulator-boot-timeout: 600
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
           script: bash .github/scripts/android-smoke-test.sh
