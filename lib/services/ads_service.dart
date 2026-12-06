@@ -1,0 +1,189 @@
+import 'dart:async';
+
+import 'package:google_mobile_ads/google_mobile_ads.dart';
+
+enum RewardedAdResult {
+  earned,
+  notEarned,
+  unavailable,
+}
+
+class AdsService {
+  AdsService._();
+
+  static final AdsService instance = AdsService._();
+
+  // Google-provided test ad units are used until the NOIRIX ad flow is
+  // verified. Production ad-unit IDs must only be enabled for release.
+  static const String _rewardedTestAdUnitId =
+      'ca-app-pub-3940256099942544/5224354917';
+  static const String _interstitialTestAdUnitId =
+      'ca-app-pub-3940256099942544/1033173712';
+
+  RewardedAd? _rewardedAd;
+  Future<RewardedAd?>? _rewardedLoadFuture;
+  InterstitialAd? _interstitialAd;
+  bool _interstitialLoading = false;
+
+  int _closedPreviewCount = 0;
+  DateTime? _lastInterstitialShownAt;
+
+  Future<void> initialize() async {
+    try {
+      await MobileAds.instance.initialize();
+      unawaited(_loadRewardedAd());
+      _loadInterstitialAd();
+    } catch (_) {
+      // Ads must never prevent NOIRIX from opening if SDK initialization fails.
+    }
+  }
+
+  Future<RewardedAd?> _loadRewardedAd() {
+    final existingAd = _rewardedAd;
+    if (existingAd != null) {
+      return Future<RewardedAd?>.value(existingAd);
+    }
+
+    final existingLoad = _rewardedLoadFuture;
+    if (existingLoad != null) {
+      return existingLoad;
+    }
+
+    final completer = Completer<RewardedAd?>();
+    _rewardedLoadFuture = completer.future;
+
+    RewardedAd.load(
+      adUnitId: _rewardedTestAdUnitId,
+      request: const AdRequest(),
+      rewardedAdLoadCallback: RewardedAdLoadCallback(
+        onAdLoaded: (ad) {
+          _rewardedAd = ad;
+          _rewardedLoadFuture = null;
+          completer.complete(ad);
+        },
+        onAdFailedToLoad: (_) {
+          _rewardedLoadFuture = null;
+          completer.complete(null);
+        },
+      ),
+    );
+
+    return completer.future;
+  }
+
+  Future<RewardedAdResult> showRewardedAd() async {
+    RewardedAd? ad;
+    try {
+      ad = await _loadRewardedAd();
+    } catch (_) {
+      return RewardedAdResult.unavailable;
+    }
+
+    if (ad == null) {
+      return RewardedAdResult.unavailable;
+    }
+
+    if (identical(_rewardedAd, ad)) {
+      _rewardedAd = null;
+    }
+    unawaited(_loadRewardedAd());
+
+    final completer = Completer<RewardedAdResult>();
+    var rewardEarned = false;
+
+    ad.fullScreenContentCallback = FullScreenContentCallback(
+      onAdDismissedFullScreenContent: (dismissedAd) {
+        dismissedAd.dispose();
+        if (!completer.isCompleted) {
+          completer.complete(
+            rewardEarned
+                ? RewardedAdResult.earned
+                : RewardedAdResult.notEarned,
+          );
+        }
+      },
+      onAdFailedToShowFullScreenContent: (failedAd, _) {
+        failedAd.dispose();
+        if (!completer.isCompleted) {
+          completer.complete(RewardedAdResult.unavailable);
+        }
+      },
+    );
+
+    try {
+      ad.show(
+        onUserEarnedReward: (_, __) {
+          rewardEarned = true;
+        },
+      );
+    } catch (_) {
+      ad.dispose();
+      if (!completer.isCompleted) {
+        completer.complete(RewardedAdResult.unavailable);
+      }
+    }
+
+    return completer.future;
+  }
+
+  void _loadInterstitialAd() {
+    if (_interstitialAd != null || _interstitialLoading) {
+      return;
+    }
+
+    _interstitialLoading = true;
+    InterstitialAd.load(
+      adUnitId: _interstitialTestAdUnitId,
+      request: const AdRequest(),
+      adLoadCallback: InterstitialAdLoadCallback(
+        onAdLoaded: (ad) {
+          _interstitialAd = ad;
+          _interstitialLoading = false;
+        },
+        onAdFailedToLoad: (_) {
+          _interstitialLoading = false;
+        },
+      ),
+    );
+  }
+
+  // A deliberately conservative placement: never on app launch or while a
+  // wallpaper is being viewed. Only consider an ad after 8 previews have
+  // been closed, and no more than once every 15 minutes.
+  void onWallpaperPreviewClosed() {
+    _closedPreviewCount += 1;
+
+    if (_closedPreviewCount < 8) {
+      return;
+    }
+
+    final lastShown = _lastInterstitialShownAt;
+    if (lastShown != null &&
+        DateTime.now().difference(lastShown) < const Duration(minutes: 15)) {
+      return;
+    }
+
+    final ad = _interstitialAd;
+    if (ad == null) {
+      _loadInterstitialAd();
+      return;
+    }
+
+    _interstitialAd = null;
+    _closedPreviewCount = 0;
+    _lastInterstitialShownAt = DateTime.now();
+
+    ad.fullScreenContentCallback = FullScreenContentCallback(
+      onAdDismissedFullScreenContent: (dismissedAd) {
+        dismissedAd.dispose();
+        _loadInterstitialAd();
+      },
+      onAdFailedToShowFullScreenContent: (failedAd, _) {
+        failedAd.dispose();
+        _loadInterstitialAd();
+      },
+    );
+
+    ad.show();
+  }
+}
