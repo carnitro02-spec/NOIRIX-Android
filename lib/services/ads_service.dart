@@ -31,7 +31,7 @@ class AdsService {
   Future<void> initialize() async {
     try {
       await MobileAds.instance.initialize();
-      unawaited(_loadRewardedAd());
+      unawaited(_loadRewardedAd().then<void>((_) {}));
       _loadInterstitialAd();
     } catch (_) {
       // Ads must never prevent NOIRIX from opening if SDK initialization fails.
@@ -86,7 +86,7 @@ class AdsService {
     if (identical(_rewardedAd, ad)) {
       _rewardedAd = null;
     }
-    unawaited(_loadRewardedAd());
+    unawaited(_loadRewardedAd().then<void>((_) {}));
 
     final completer = Completer<RewardedAdResult>();
     var rewardEarned = false;
