@@ -3,7 +3,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <application android:requestLegacyExternalStorage="true"
         android:label="NOIRIX"
-        android:label="NOIRIX"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <meta-data
