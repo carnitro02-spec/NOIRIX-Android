@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:share_plus/share_plus.dart';
 import 'models/wallpaper.dart';
 import 'services/wallpaper_service.dart';
+import 'services/ads_service.dart';
 
 const bg = Color(0xFF090711);
 const panel = Color(0xFF110D1B);
@@ -19,6 +20,7 @@ const white = Color(0xFFF8F5FF);
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  unawaited(AdsService.instance.initialize());
   runApp(const NoirixApp());
 }
 
@@ -208,9 +210,10 @@ class _HomeScreenState extends State<HomeScreen> {
           onFavorite: () { toggleFavorite(wallpaper.id); },
         ),
       ),
-    );
+    ).then((_) {
+      AdsService.instance.onWallpaperPreviewClosed();
+    });
   }
-
   @override
   Widget build(BuildContext context) {
     final isHome = tab == 0;
@@ -571,13 +574,33 @@ class _WallpaperDetailsState extends State<WallpaperDetails> {
     }
     setState(() => downloading = true);
     try {
+      final rewardResult = await AdsService.instance.showRewardedAd();
+      if (!mounted) {
+        return;
+      }
+      if (rewardResult == RewardedAdResult.unavailable) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Ad not available. Please try again.'),
+          backgroundColor: Color(0xFF3A1725),
+        ));
+        return;
+      }
+      if (rewardResult != RewardedAdResult.earned) {
+        return;
+      }
+
       final response = await http.get(Uri.parse(widget.wallpaper.imageUrl))
-        .timeout(const Duration(seconds: 35));
+          .timeout(const Duration(seconds: 35));
       if (response.statusCode != 200) {
         throw Exception('Image download failed.');
       }
-      final name = widget.wallpaper.title.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '-');
-      await Gal.putImageBytes(response.bodyBytes, name: 'NOIRIX-$name', album: 'NOIRIX');
+      final name = widget.wallpaper.title
+          .replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '-');
+      await Gal.putImageBytes(
+        response.bodyBytes,
+        name: 'NOIRIX-$name',
+        album: 'NOIRIX',
+      );
       if (!mounted) {
         return;
       }
