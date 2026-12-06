@@ -12,6 +12,7 @@ dependencies:
   http: ^1.6.0
   shared_preferences: ^2.5.3
   share_plus: ^10.1.4
+  google_mobile_ads: ^9.2.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
