@@ -30,7 +30,21 @@ if [[ "$package_manager_ready" != true ]]; then
   exit 1
 fi
 
-adb install -r "$APK"
+echo "Installing NOIRIX APK using non-streaming mode for emulator stability..."
+if ! adb install --no-streaming -r "$APK"; then
+  echo "First install attempt failed; reconnecting to the emulator and retrying once..."
+  adb reconnect || true
+  adb wait-for-device
+  sleep 5
+  adb shell service check package || true
+  if ! adb install --no-streaming -r "$APK"; then
+    echo "NOIRIX APK installation failed after one retry."
+    adb logcat -d -t 2000 > "$LOG_FILE" || true
+    adb shell dumpsys package 2>&1 | tail -80 || true
+    exit 1
+  fi
+fi
+
 adb shell am force-stop "$PACKAGE"
 adb shell am start -n "$PACKAGE/.MainActivity"
 sleep 10
