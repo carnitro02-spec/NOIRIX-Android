@@ -62,6 +62,10 @@ class AdsService {
   }
 
   Future<RewardedAd?> _loadRewardedAd() {
+    if (!_initialized) {
+      return Future<RewardedAd?>.value(null);
+    }
+
     final existingAd = _rewardedAd;
     if (existingAd != null) {
       return Future<RewardedAd?>.value(existingAd);
