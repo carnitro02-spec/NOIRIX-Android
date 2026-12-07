@@ -685,7 +685,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> _loadPrivacyOptionsRequirement() async {
+  void _loadPrivacyOptionsRequirement() {
     if (!mounted) return;
     setState(() {
       _privacyOptionsRequired =
