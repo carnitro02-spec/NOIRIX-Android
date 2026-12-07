@@ -27,6 +27,10 @@ class AdsService {
   InterstitialAd? _interstitialAd;
   bool _interstitialLoading = false;
   bool _initialized = false;
+  bool _canRequestAds = false;
+  bool _privacyOptionsRequired = false;
+
+  bool get isPrivacyOptionsRequired => _privacyOptionsRequired;
 
   int _closedPreviewCount = 0;
   DateTime? _lastInterstitialShownAt;
@@ -43,13 +47,16 @@ class AdsService {
     final isUnder18 = audience != AudienceAgeGroup.adult;
 
     try {
-      // Global settings are applied before SDK initialization and before any
-      // rewarded or interstitial ad request is made.
+      // Refresh consent on every app launch and show Google's consent form
+      // when required. Ads remain disabled unless UMP permits ad requests.
+      _canRequestAds = await _gatherConsent();
+      if (!_canRequestAds) return;
+
+      // Apply age treatment before initializing the Mobile Ads SDK.
       await MobileAds.instance.updateRequestConfiguration(
         RequestConfiguration(
           ageRestrictedTreatment: ageTreatment,
-          maxAdContentRating:
-              isUnder18 ? MaxAdContentRating.g : null,
+          maxAdContentRating: isUnder18 ? MaxAdContentRating.g : null,
         ),
       );
       await MobileAds.instance.initialize();
@@ -57,12 +64,77 @@ class AdsService {
       unawaited(_loadRewardedAd().then<void>((_) {}));
       _loadInterstitialAd();
     } catch (_) {
-      // Ads must never prevent NOIRIX from opening if SDK setup fails.
+      // Browsing must remain available if consent or ad setup fails.
+      _canRequestAds = false;
+    }
+  }
+
+  Future<bool> _gatherConsent() async {
+    final completer = Completer<void>();
+
+    Future<void> refreshPrivacyOptions() async {
+      try {
+        _privacyOptionsRequired =
+            await ConsentInformation.instance
+                .getPrivacyOptionsRequirementStatus() ==
+            PrivacyOptionsRequirementStatus.required;
+      } catch (_) {
+        _privacyOptionsRequired = false;
+      }
+    }
+
+    ConsentInformation.instance.requestConsentInfoUpdate(
+      ConsentRequestParameters(),
+      () async {
+        try {
+          await ConsentForm.loadAndShowConsentFormIfRequired((_) {});
+        } catch (_) {
+          // Check the SDK's current consent state below.
+        }
+        await refreshPrivacyOptions();
+        if (!completer.isCompleted) completer.complete();
+      },
+      (_) async {
+        // UMP can retain a valid previous consent decision after a network
+        // error. canRequestAds() below decides whether ads may still load.
+        await refreshPrivacyOptions();
+        if (!completer.isCompleted) completer.complete();
+      },
+    );
+
+    await completer.future;
+    try {
+      return await ConsentInformation.instance.canRequestAds();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> showPrivacyOptionsForm() async {
+    try {
+      await ConsentForm.showPrivacyOptionsForm((_) {});
+      _canRequestAds = await ConsentInformation.instance.canRequestAds();
+      _privacyOptionsRequired =
+          await ConsentInformation.instance
+              .getPrivacyOptionsRequirementStatus() ==
+          PrivacyOptionsRequirementStatus.required;
+
+      if (!_canRequestAds) {
+        _rewardedAd?.dispose();
+        _rewardedAd = null;
+        _interstitialAd?.dispose();
+        _interstitialAd = null;
+      } else if (_initialized) {
+        unawaited(_loadRewardedAd().then<void>((_) {}));
+        _loadInterstitialAd();
+      }
+    } catch (_) {
+      // Keep the app usable if the privacy options form cannot be shown.
     }
   }
 
   Future<RewardedAd?> _loadRewardedAd() {
-    if (!_initialized) {
+    if (!_initialized || !_canRequestAds) {
       return Future<RewardedAd?>.value(null);
     }
 
@@ -99,6 +171,9 @@ class AdsService {
   }
 
   Future<RewardedAdResult> showRewardedAd() async {
+    if (!_initialized || !_canRequestAds) {
+      return RewardedAdResult.unavailable;
+    }
     RewardedAd? ad;
     try {
       ad = await _loadRewardedAd();
@@ -154,7 +229,7 @@ class AdsService {
   }
 
   void _loadInterstitialAd() {
-    if (!_initialized || _interstitialAd != null || _interstitialLoading) {
+    if (!_initialized || !_canRequestAds || _interstitialAd != null || _interstitialLoading) {
       return;
     }
 
@@ -178,7 +253,7 @@ class AdsService {
   // wallpaper is being viewed. Only consider an ad after 8 previews have
   // been closed, and no more than once every 15 minutes.
   void onWallpaperPreviewClosed() {
-    if (!_initialized) return;
+    if (!_initialized || !_canRequestAds) return;
     _closedPreviewCount += 1;
 
     if (_closedPreviewCount < 8) {
