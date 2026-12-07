@@ -389,12 +389,14 @@ class _HomeScreenState extends State<HomeScreen> {
   String category = 'All';
   String query = '';
   int tab = 0;
+  bool _privacyOptionsRequired = false;
 
   @override
   void initState() {
     super.initState();
     loadWallpapers();
     loadFavorites();
+    _loadPrivacyOptionsRequirement();
   }
   @override
   void dispose() {
@@ -683,6 +685,23 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _loadPrivacyOptionsRequirement() async {
+    if (!mounted) return;
+    setState(() {
+      _privacyOptionsRequired =
+          AdsService.instance.isPrivacyOptionsRequired;
+    });
+  }
+
+  Future<void> _openPrivacyOptions() async {
+    await AdsService.instance.showPrivacyOptionsForm();
+    if (!mounted) return;
+    setState(() {
+      _privacyOptionsRequired =
+          AdsService.instance.isPrivacyOptionsRequired;
+    });
+  }
+
   Widget settingsView() => ListView(
     padding: const EdgeInsets.all(20),
     children: [
@@ -701,6 +720,15 @@ class _HomeScreenState extends State<HomeScreen> {
         subtitle: '${favorites.length} saved wallpapers'),
       const SettingsTile(icon: Icons.info_outline, title: 'App version',
         subtitle: 'NOIRIX 1.0.0'),
+      if (_privacyOptionsRequired) ...[
+        const SizedBox(height: 8),
+        TextButton.icon(
+          onPressed: _openPrivacyOptions,
+          icon: const Icon(Icons.privacy_tip_outlined),
+          label: const Text('Privacy options'),
+          style: TextButton.styleFrom(foregroundColor: purpleLight),
+        ),
+      ],
       const SizedBox(height: 20),
       const Text('WHERE DARKNESS MEETS DESIGN', textAlign: TextAlign.center,
         style: TextStyle(color: Color(0xFF756B83), fontSize: 9, letterSpacing: 2)),
