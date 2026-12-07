@@ -131,19 +131,25 @@ class _AudienceGateState extends State<AudienceGate> {
   }
 
   Future<void> _loadSavedAudience() async {
-    final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getString('noirix_audience_group');
-    AudienceAgeGroup? group;
-    for (final candidate in AudienceAgeGroup.values) {
-      if (candidate.name == saved) {
-        group = candidate;
-        break;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString('noirix_audience_group');
+      AudienceAgeGroup? group;
+      for (final candidate in AudienceAgeGroup.values) {
+        if (candidate.name == saved) {
+          group = candidate;
+          break;
+        }
       }
-    }
 
-    if (group != null) {
-      await _enterApp(group, saveChoice: false);
-    } else if (mounted) {
+      if (group != null) {
+        await _enterApp(group, saveChoice: false);
+        return;
+      }
+    } catch (_) {
+      // If local preferences cannot be read, ask for the age again.
+    }
+    if (mounted) {
       setState(() => _loading = false);
     }
   }
