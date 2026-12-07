@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
+import '../models/audience_age.dart';
+
 enum RewardedAdResult {
   earned,
   notEarned,
@@ -24,21 +26,46 @@ class AdsService {
   Future<RewardedAd?>? _rewardedLoadFuture;
   InterstitialAd? _interstitialAd;
   bool _interstitialLoading = false;
+  bool _initialized = false;
 
   int _closedPreviewCount = 0;
   DateTime? _lastInterstitialShownAt;
 
-  Future<void> initialize() async {
+  Future<void> initializeForAudience(AudienceAgeGroup audience) async {
+    if (_initialized) return;
+
+    final ageTreatment = switch (audience) {
+      AudienceAgeGroup.child || AudienceAgeGroup.unknown =>
+        AgeRestrictedTreatment.child,
+      AudienceAgeGroup.teen => AgeRestrictedTreatment.teen,
+      AudienceAgeGroup.adult => AgeRestrictedTreatment.unspecified,
+    };
+    final isUnder18 = audience != AudienceAgeGroup.adult;
+
     try {
+      // Global settings are applied before SDK initialization and before any
+      // rewarded or interstitial ad request is made.
+      await MobileAds.instance.updateRequestConfiguration(
+        RequestConfiguration(
+          ageRestrictedTreatment: ageTreatment,
+          maxAdContentRating:
+              isUnder18 ? MaxAdContentRating.g : null,
+        ),
+      );
       await MobileAds.instance.initialize();
+      _initialized = true;
       unawaited(_loadRewardedAd().then<void>((_) {}));
       _loadInterstitialAd();
     } catch (_) {
-      // Ads must never prevent NOIRIX from opening if SDK initialization fails.
+      // Ads must never prevent NOIRIX from opening if SDK setup fails.
     }
   }
 
   Future<RewardedAd?> _loadRewardedAd() {
+    if (!_initialized) {
+      return Future<RewardedAd?>.value(null);
+    }
+
     final existingAd = _rewardedAd;
     if (existingAd != null) {
       return Future<RewardedAd?>.value(existingAd);
@@ -127,7 +154,7 @@ class AdsService {
   }
 
   void _loadInterstitialAd() {
-    if (_interstitialAd != null || _interstitialLoading) {
+    if (!_initialized || _interstitialAd != null || _interstitialLoading) {
       return;
     }
 
@@ -151,6 +178,7 @@ class AdsService {
   // wallpaper is being viewed. Only consider an ad after 8 previews have
   // been closed, and no more than once every 15 minutes.
   void onWallpaperPreviewClosed() {
+    if (!_initialized) return;
     _closedPreviewCount += 1;
 
     if (_closedPreviewCount < 8) {

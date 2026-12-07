@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:share_plus/share_plus.dart';
+import 'models/audience_age.dart';
 import 'models/wallpaper.dart';
 import 'services/wallpaper_service.dart';
 import 'services/ads_service.dart';
@@ -20,7 +22,6 @@ const white = Color(0xFFF8F5FF);
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  unawaited(AdsService.instance.initialize());
   runApp(const NoirixApp());
 }
 
@@ -68,7 +69,7 @@ class _SplashGateState extends State<SplashGate>
         return;
       }
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
+        MaterialPageRoute<void>(builder: (_) => const AudienceGate()),
       );
     });
   }
@@ -98,6 +99,274 @@ class _SplashGateState extends State<SplashGate>
       ),
     ),
   );
+}
+
+
+class AudienceGate extends StatefulWidget {
+  const AudienceGate({super.key});
+
+  @override
+  State<AudienceGate> createState() => _AudienceGateState();
+}
+
+class _AudienceGateState extends State<AudienceGate> {
+  final _dayController = TextEditingController();
+  final _monthController = TextEditingController();
+  final _yearController = TextEditingController();
+  bool _loading = true;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedAudience();
+  }
+
+  @override
+  void dispose() {
+    _dayController.dispose();
+    _monthController.dispose();
+    _yearController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadSavedAudience() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString('noirix_audience_group');
+      AudienceAgeGroup? group;
+      for (final candidate in AudienceAgeGroup.values) {
+        if (candidate.name == saved) {
+          group = candidate;
+          break;
+        }
+      }
+
+      if (group != null) {
+        await _enterApp(group, saveChoice: false);
+        return;
+      }
+    } catch (_) {
+      // If local preferences cannot be read, ask for the age again.
+    }
+    if (mounted) {
+      setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _enterApp(
+    AudienceAgeGroup group, {
+    bool saveChoice = true,
+  }) async {
+    if (mounted) {
+      setState(() => _saving = true);
+    }
+    try {
+      if (saveChoice) {
+        final prefs = await SharedPreferences.getInstance();
+        // Store only the broad age group. The entered date of birth is never saved.
+        await prefs.setString('noirix_audience_group', group.name);
+      }
+      // Apply age and content-rating settings before the Mobile Ads SDK starts
+      // or any rewarded/interstitial ad can be requested.
+      await AdsService.instance.initializeForAudience(group);
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
+      );
+    } catch (_) {
+      // A privacy/ad SDK setup issue must not block wallpaper browsing.
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
+      );
+    }
+  }
+
+  Future<void> _continue() async {
+    final day = int.tryParse(_dayController.text.trim());
+    final month = int.tryParse(_monthController.text.trim());
+    final year = int.tryParse(_yearController.text.trim());
+    final now = DateTime.now();
+
+    if (day == null ||
+        month == null ||
+        year == null ||
+        year < 1900 ||
+        year > now.year ||
+        month < 1 ||
+        month > 12 ||
+        day < 1 ||
+        day > 31) {
+      _showDateError();
+      return;
+    }
+
+    final dateOfBirth = DateTime(year, month, day);
+    if (dateOfBirth.year != year ||
+        dateOfBirth.month != month ||
+        dateOfBirth.day != day ||
+        dateOfBirth.isAfter(now)) {
+      _showDateError();
+      return;
+    }
+
+    await _enterApp(ageGroupForDateOfBirth(dateOfBirth));
+  }
+
+  void _showDateError() {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('Please enter a valid date of birth.'),
+      backgroundColor: Color(0xFF3A1725),
+    ));
+  }
+
+  Future<void> _skip() => _enterApp(AudienceAgeGroup.unknown);
+
+  Widget _dateField({
+    required TextEditingController controller,
+    required String label,
+    required String hint,
+    required int maxLength,
+    required double width,
+  }) {
+    return SizedBox(
+      width: width,
+      child: TextField(
+        controller: controller,
+        keyboardType: TextInputType.number,
+        textAlign: TextAlign.center,
+        maxLength: maxLength,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        style: const TextStyle(color: white, fontSize: 17),
+        decoration: InputDecoration(
+          counterText: '',
+          labelText: label,
+          hintText: hint,
+          filled: true,
+          fillColor: panel,
+          labelStyle: const TextStyle(color: purpleLight),
+          hintStyle: const TextStyle(color: Color(0xFF756B83)),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(9),
+            borderSide: const BorderSide(color: border),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(9),
+            borderSide: const BorderSide(color: purple),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading || _saving) {
+      return const Scaffold(
+        backgroundColor: bg,
+        body: Center(child: CircularProgressIndicator(color: purple)),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: bg,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'NOIRIX.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: white,
+                      fontSize: 30,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 4,
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+                  const Text(
+                    'Enter your date of birth',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: white,
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'This helps us choose age-appropriate ads. Your date of '
+                    'birth is not saved. Only an age group is stored on this '
+                    'device. You can also skip.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Color(0xFFAAA1B7),
+                      fontSize: 13,
+                      height: 1.6,
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _dateField(
+                        controller: _dayController,
+                        label: 'Day',
+                        hint: 'DD',
+                        maxLength: 2,
+                        width: 76,
+                      ),
+                      const SizedBox(width: 10),
+                      _dateField(
+                        controller: _monthController,
+                        label: 'Month',
+                        hint: 'MM',
+                        maxLength: 2,
+                        width: 84,
+                      ),
+                      const SizedBox(width: 10),
+                      _dateField(
+                        controller: _yearController,
+                        label: 'Year',
+                        hint: 'YYYY',
+                        maxLength: 4,
+                        width: 112,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 22),
+                  FilledButton(
+                    onPressed: _continue,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: purple,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    child: const Text('Continue'),
+                  ),
+                  TextButton(
+                    onPressed: _skip,
+                    child: const Text(
+                      'Skip',
+                      style: TextStyle(color: purpleLight),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class HomeScreen extends StatefulWidget {
