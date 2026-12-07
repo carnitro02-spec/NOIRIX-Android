@@ -156,8 +156,13 @@ class AdsService {
       request: const AdRequest(),
       rewardedAdLoadCallback: RewardedAdLoadCallback(
         onAdLoaded: (ad) {
-          _rewardedAd = ad;
           _rewardedLoadFuture = null;
+          if (!_canRequestAds) {
+            ad.dispose();
+            completer.complete(null);
+            return;
+          }
+          _rewardedAd = ad;
           completer.complete(ad);
         },
         onAdFailedToLoad: (_) {
@@ -239,8 +244,12 @@ class AdsService {
       request: const AdRequest(),
       adLoadCallback: InterstitialAdLoadCallback(
         onAdLoaded: (ad) {
-          _interstitialAd = ad;
           _interstitialLoading = false;
+          if (!_canRequestAds) {
+            ad.dispose();
+            return;
+          }
+          _interstitialAd = ad;
         },
         onAdFailedToLoad: (_) {
           _interstitialLoading = false;
