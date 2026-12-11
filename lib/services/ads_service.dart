@@ -65,7 +65,10 @@ class AdsService {
     try {
       // Refresh consent on every app launch and show Google's consent form
       // when required. Ads remain disabled unless UMP permits ad requests.
-      _canRequestAds = await _gatherConsent();
+      _canRequestAds = await _gatherConsent(
+        underAgeOfConsent: audience == AudienceAgeGroup.child ||
+            audience == AudienceAgeGroup.unknown,
+      );
       if (!_canRequestAds) return;
 
       // Apply age treatment before initializing the Mobile Ads SDK.
@@ -85,7 +88,7 @@ class AdsService {
     }
   }
 
-  Future<bool> _gatherConsent() async {
+  Future<bool> _gatherConsent({required bool underAgeOfConsent}) async {
     final completer = Completer<void>();
 
     Future<void> refreshPrivacyOptions() async {
@@ -100,7 +103,9 @@ class AdsService {
     }
 
     ConsentInformation.instance.requestConsentInfoUpdate(
-      ConsentRequestParameters(),
+      ConsentRequestParameters(
+        tagForUnderAgeOfConsent: underAgeOfConsent,
+      ),
       () async {
         try {
           await ConsentForm.loadAndShowConsentFormIfRequired((_) {});
