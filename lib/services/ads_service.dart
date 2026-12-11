@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import '../models/audience_age.dart';
@@ -15,12 +16,28 @@ class AdsService {
 
   static final AdsService instance = AdsService._();
 
-  // Google-provided test ad units are used until the NOIRIX ad flow is
-  // verified. Production ad-unit IDs must only be enabled for release.
+  // CI and device-testing builds use Google's test ad units by default.
+  // Enable the NOIRIX production units only for the final Play Store build
+  // with --dart-define=NOIRIX_USE_PRODUCTION_ADS=true.
+  static const bool _useProductionAds = bool.fromEnvironment(
+    'NOIRIX_USE_PRODUCTION_ADS',
+    defaultValue: false,
+  );
   static const String _rewardedTestAdUnitId =
       'ca-app-pub-3940256099942544/5224354917';
   static const String _interstitialTestAdUnitId =
       'ca-app-pub-3940256099942544/1033173712';
+  static const String _rewardedProductionAdUnitId =
+      'ca-app-pub-7210078349726085/8500004093';
+  static const String _interstitialProductionAdUnitId =
+      'ca-app-pub-7210078349726085/3746370864';
+
+  static String get _rewardedAdUnitId => _useProductionAds
+      ? _rewardedProductionAdUnitId
+      : _rewardedTestAdUnitId;
+  static String get _interstitialAdUnitId => _useProductionAds
+      ? _interstitialProductionAdUnitId
+      : _interstitialTestAdUnitId;
 
   RewardedAd? _rewardedAd;
   Future<RewardedAd?>? _rewardedLoadFuture;
@@ -152,7 +169,7 @@ class AdsService {
     _rewardedLoadFuture = completer.future;
 
     RewardedAd.load(
-      adUnitId: _rewardedTestAdUnitId,
+      adUnitId: _rewardedAdUnitId,
       request: const AdRequest(),
       rewardedAdLoadCallback: RewardedAdLoadCallback(
         onAdLoaded: (ad) {
@@ -240,7 +257,7 @@ class AdsService {
 
     _interstitialLoading = true;
     InterstitialAd.load(
-      adUnitId: _interstitialTestAdUnitId,
+      adUnitId: _interstitialAdUnitId,
       request: const AdRequest(),
       adLoadCallback: InterstitialAdLoadCallback(
         onAdLoaded: (ad) {
